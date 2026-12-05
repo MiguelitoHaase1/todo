@@ -160,7 +160,7 @@ export async function sbDelete(
 
 export interface TaskEvent {
   task_id: string;
-  event_type: "created" | "status_changed" | "priority_changed" | "deferred" | "due_date_set" | "title_changed" | "description_changed";
+  event_type: "created" | "status_changed" | "priority_changed" | "deferred" | "due_date_set" | "title_changed" | "description_changed" | "note_added";
   previous_value?: string | null;
   new_value?: string | null;
   source: "cli" | "imessage" | "discord" | "pwa" | "morning" | "triage" | "plan_tomorrow" | "mcp";
@@ -180,6 +180,8 @@ export interface Task {
   id: string;
   title: string;
   description: string | null;
+  /** What happened, written when the task is finished (td done --note, the board's ✓ box). */
+  notes?: string | null;
   priority: number;
   status: string;
   due_date: string | null;

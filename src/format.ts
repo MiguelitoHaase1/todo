@@ -91,3 +91,14 @@ export function formatTaskDetail(task: Task, labels?: string[]): string {
   lines.push(`  ${DIM}Updated: ${task.updated_at.slice(0, 19).replace("T", " ")}${RESET}`);
   return lines.join("\n");
 }
+
+/**
+ * Append what Michael said about a finished task to the notes it already has.
+ * Blank input changes nothing. Same rule as mergeNote in pwa/index.html.
+ */
+export function mergeNote(existing: string | null | undefined, addition: string | null | undefined): string | null {
+  const add = (addition ?? "").trim();
+  if (!add) return existing ?? null;
+  const prev = (existing ?? "").trim();
+  return prev ? `${prev}\n\n${add}` : add;
+}
