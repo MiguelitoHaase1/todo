@@ -97,6 +97,16 @@ describe("mark", () => {
   });
 });
 
+describe("module", () => {
+  it("can be imported from node -e without running the CLI", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const out = execFileSync(process.execPath, ["-e", 'import("./bin/record.mjs").then(m => console.log(typeof m.day))'], {
+      cwd: new URL("..", import.meta.url), env: { ...process.env, SUPABASE_URL: "", SUPABASE_KEY: "" },
+    }).toString().trim();
+    assert.equal(out, "function");
+  });
+});
+
 describe("dayBounds", () => {
   it("a winter day in Copenhagen starts at 23:00 UTC the day before", () => {
     assert.deepEqual(dayBounds("2026-12-05"), { from: "2026-12-04T23:00:00.000Z", to: "2026-12-05T23:00:00.000Z" });

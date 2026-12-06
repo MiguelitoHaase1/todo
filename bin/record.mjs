@@ -187,7 +187,8 @@ async function main(argv) {
   console.log(JSON.stringify(out, null, 2));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// argv[1] is undefined under `node -e` / `node --input-type`, so guard it.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).catch((e) => {
     console.error(e.message);
     process.exit(1);
