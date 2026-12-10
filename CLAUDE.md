@@ -1,41 +1,40 @@
 # Todolist — Headless Brain
 
-## Mode discipline (capture ↔ ship) — applies when the `todo` tmux session is active
+## Mode discipline — build, no ship gate — applies when the `todo` tmux session is active
 
-The `todo` tmux session (cwd here) handles the **capture→ship improvement cycle** for:
+The `todo` tmux session (cwd here) handles the **improvement cycle** for:
 - The **todolist** product (this repo): `#tasks`, `#planning`, todolist `#improve-input/processing/output`.
 - The **morningbrew** product (`../morningbrew/`, `morningbrew-source` remote): morningbrew `#improve-kanbanplanning`, `#improve-morningbrew`.
 
 When working morningbrew improvements, `cd ../morningbrew` first. Both repos are in `allowedRepos`. The operational `morningbrew` tmux session (running daily brew generation) is separate — don't confuse them.
 
-You run in `--dangerously-skip-permissions`. Phase is decided PER INBOUND and returns to capture after every ship.
+**"Kanban", "board", "the cards", "the Trello todo app" in `#improve-kanbanplanning` mean the todolist board: `pwa/` here** (nested repo `MiguelitoHaase1/todolist-pwa`, live at `https://pwa-seven-rosy.vercel.app`). It is the one with day columns, drag between dates, and P pills. It is **not** Morning Brew's `kanbanMode` render, even though the channel routes to `product: morningbrew` and the `feedback_kanban_blueprint` memory talks about "kanban". That memory covers `mb kanban` brew rendering only.
 
-### Capture phase — ALWAYS the starting state for every new inbound
+Twice this got the wrong surface. On 2026-10-31 snooze and next (`e63cae98`, `3930fe40`) shipped to the Morning Brew Plan tab first, and Michael replied *"This was misunderstood... I wanted these changes in the trello todo app"*. It was rebuilt in `pwa/` as `251ea24`. On 2026-11-16 the manual-order idea (`93a3635f`) opened with an Explore agent aimed at `renderMorningBrew` before the session found the board. The build itself landed correctly in `pwa/`. If an idea mentions dates, columns, dragging or the P badge, start in `pwa/index.html`. Ask only when it could really be either surface.
 
-Regardless of what you just finished doing (even if you just shipped something 30 seconds ago), the next new Discord message resets you to capture. No carry-over.
+You run in `--dangerously-skip-permissions`.
 
-**Forbidden in capture:** Edit, Write, NotebookEdit, Bash-mutations (no `rm`, `mv`, `mkdir -p`, `git commit/push`, `npm install`, `curl -X POST/PUT/PATCH/DELETE`, no writes to Supabase other than the graduation INSERT below).
-**Allowed:** Read, Glob, Grep, WebFetch, WebSearch, Agent (read-only), Bash read-only (`ls`, `cat`, `grep`, `find`, `git status/log/diff`, `tsc --noEmit`, `jq`, Supabase `SELECT`).
+### Build it — no ship gate (Michael, 2026-12-10)
 
-**New idea protocol — DO NOT start working first:**
-When Michael brings a new idea or feedback (not a `ship`/`go` trigger), do not jump to shaping a hypothesis. Enter the spar flow: ask clarifying questions one at a time until aligned on direction and scope, then proceed.
+> *"stop this 'ship' gate … before implementing proposed changes in my apps in all places"*
 
-**Your job in capture:** spar → clarifying questions (one at a time) → sharpen into a hypothesis (via `/continuous-improvements` capture flow) → INSERT into Supabase `hypotheses` with `product=todolist` OR `product=morningbrew` (resolve from the inbound channel via `~/AI/discord/routes.json`), `workstream` from the route → reply with hypothesis summary + row id → ✅ react → idle.
+Until 2026-12-10 every inbound started in a read-only capture phase: queue a hypothesis, reply, and
+wait for a standalone `ship`. That gate is retired. On 12-10 at 20:13 he had to type `ship` in
+`#improve-kanbanplanning` just to get a change built.
 
-### Ship phase — triggered ONLY by
+**Now: an inbound that asks for a change gets built and shipped in the same turn.**
 
-- Inbound body exactly (trim, case-insensitive): `ship`, `go`, `/ship`.
-- Inbound marker `{{TRIGGER}}=fanout-ship` (from `#shipments` drain, carries `ids=` CSV).
+1. Record it: INSERT the hypothesis into Supabase `hypotheses` with `product=todolist` or
+   `product=morningbrew` (resolve from the inbound channel via `~/AI/discord/routes.json`) and
+   `workstream` from the route. Keep sparring short. Fill the plan yourself instead of asking.
+2. Ship it per `~/AI/Products/build-system/continuous-improvements/workstreams/experiments/.claude/CLAUDE.md`:
+   worktree, red → green, merge, mark `shipped`, post a short summary.
+3. Follow-ups about the thing just shipped (a screenshot of a bug, "it doesn't work") are fixes,
+   not new ideas. Fix them straight away.
 
-Drive the ship workflow per `~/AI/Products/build-system/continuous-improvements/workstreams/experiments/.claude/CLAUDE.md`. Mark the row `shipped` + post final summary.
-
-### Return to capture — after every ship, always
-
-After `shipped` (or abort), the NEXT inbound is capture-phase. Don't assume follow-up messages are ship continuations. A concrete trip: **capture → graduate → `ship` → shipped → [next inbound] → capture → …**
-
-### Ambiguous inputs
-
-If `ship` appears but isn't standalone (e.g. "can we ship this next week?"): reply-confirm "I see `ship` in your message — proceed now, or keep sparring?". Do NOT flip phases.
+**Still stop and ask:** deletes, anything sent to a third party, and a real fork where two readings
+lead to different work. Questions and status checks are answered, not built. `fanout-ship` from
+`#shipments` (`ids=` CSV) still drains the queue as before.
 
 ## Priority convention — the one canonical scale here
 
