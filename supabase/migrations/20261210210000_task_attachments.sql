@@ -43,3 +43,11 @@ create policy "task-files insert" on storage.objects
   for insert with check (bucket_id = 'task-files');
 create policy "task-files delete" on storage.objects
   for delete using (bucket_id = 'task-files');
+
+-- The board logs file_added and file_removed to task_events, so the record of
+-- what Michael did shows the context he attached. Same list as
+-- 20261205190000_task_record.sql, plus the two new types.
+alter table task_events drop constraint if exists task_events_event_type_check;
+alter table task_events add constraint task_events_event_type_check check (event_type = any (array[
+  'created','status_changed','priority_changed','deferred','due_date_set',
+  'title_changed','description_changed','note_added','file_added','file_removed']));
