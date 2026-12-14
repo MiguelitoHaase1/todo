@@ -26,6 +26,27 @@ To rotate it, write a new key to that file, run `vercel env rm MCP_API_KEY produ
 `vercel env add MCP_API_KEY production < ~/.config/todolist-mcp/api-key`, and redeploy. Every
 client using the old key stops working at once.
 
+### The lock
+
+Since 2026-12-14 the task tables open only for two kinds of visitor. The database decides, in
+`public.board_access()`:
+
+- **`owner`**: Michael, signed in on the board with Google. Only his address counts, and only when
+  Google vouched for it. The address is in `private.board_owner`.
+- **`agent`**: a request with the header `x-board-key`. Only the hash is stored, in
+  `private.board_keys`. A wrong key gives an error, not an empty list.
+
+Anyone else gets `none` and sees no rows. Until Michael has signed in for the first time it says
+`open`, and everything works as before.
+
+**A client of this connector needs none of this.** The connector carries the board key itself, as
+`TODO_BOARD_KEY` on Vercel. On Michael's machine the key is in `~/.config/todolist/board-header`,
+mode 600, as a ready header line. `td` reads it. A script passes it with
+`curl -H "@$HOME/.config/todolist/board-header"`.
+
+To rotate it: write a new line to that file, update the hash in `private.board_keys`, then replace
+`TODO_BOARD_KEY` on Vercel and redeploy.
+
 ### How OAuth sign-in works
 
 1. The client calls `/api/mcp` without a token and gets `401` with a `WWW-Authenticate` header.
@@ -70,7 +91,7 @@ changes made through MCP apart from changes made in the CLI.
 
 ## Tools
 
-13 tool names. 5 read, 8 write. `td_update` and `td_edit` are the same tool under two names.
+17 tool names. 6 read, 11 write. `td_update` and `td_edit` are the same tool under two names.
 
 ### Read
 
@@ -200,7 +221,47 @@ numbers against that fresh list. Numbers from an older list can hit the wrong ta
 
 Returns `{ summary, actions, items_count }`.
 
+### Acting on your own
+
+The board has an inbox behind the bell. It shows what agents did, with Undo, and what they suggest,
+with Accept and Reject. These four tools fill it.
+
+#### `td_inbox`
+The latest agent actions, and `feedback`: `noes` (what he undid or rejected, with his reason) and
+`ask_first` (kinds of change that are suggestions only right now). Read it before you act.
+
+#### `td_act`
+Change a task on your own initiative. It happens at once and lands in the inbox with Undo.
+
+| Arg | Type | Notes |
+|---|---|---|
+| `id` | string | Leave it out to suggest a new task. |
+| `say` | string, up to 200 chars | Required. What he reads: "Moved the Aino call to Thursday". |
+| `why` | string, up to 600 chars | Required. |
+| `title`, `description`, `priority`, `due_date`, `status` | | Only the fields you change. |
+| `links` | `[{ label, url }]`, up to 6 | |
+| `agent` | string | Default `Claude`. |
+| `suggest` | boolean | Ask first. |
+
+Returns `outcome` (`done` or `waiting for Michael`), `asked_because`, `row` and `noes`.
+
+Two rules are built in. A new task is always a suggestion. And a kind of change with three noes
+among its last five becomes a suggestion, until he has accepted enough of them again.
+
+#### `td_work`
+Put your work on a card, with links. `say`, `id`, `links`, `agent`, and `ready: true` when it can be
+opened. Until then the card says the agent is working.
+
+#### `td_takeback`
+Undo an action or reject a suggestion when he says so. `action_id` from `td_inbox`, and `reason` in
+his words. Only he accepts, on the board.
+
 ## Rules for an agent using it
+
+- **Did he tell you to change it?** Use `td_update`, `td_done` or `td_add`. **Was it your idea, or
+  a result of your work?** Use `td_act`, so he can see it and undo it.
+- Work you do for a task belongs on its card. Use `td_work` with a link, not only a chat message.
+- Never use a task change to send, pay, buy or book. Put the draft on the card instead.
 
 - Only add a task when Michael asked for it, or when he said out loud that he would do it. Every
   task needs a due date and a priority.

@@ -1,0 +1,29 @@
+/** Agents on the board (84430bc4): the parts that run outside the database. */
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { checkLinks } from "./agent.ts";
+import { parseChanges, parseLink } from "./commands/agent.ts";
+
+describe("links on agent work", () => {
+  it("splits Label=URL at the URL, so a query string survives", () => {
+    assert.deepEqual(parseLink("Draft=https://x.dev/a?b=c"), { label: "Draft", url: "https://x.dev/a?b=c" });
+    assert.deepEqual(parseLink("https://x.dev/a?u=https://y.dev"), { label: "", url: "https://x.dev/a?u=https://y.dev" });
+  });
+  it("names a bare link after its site", () => {
+    assert.deepEqual(checkLinks([parseLink("https://claude.ai/artifact/1")]), [{ label: "claude.ai", url: "https://claude.ai/artifact/1" }]);
+  });
+  it("refuses anything that isn't a web link", () => {
+    assert.throws(() => checkLinks([{ label: "x", url: "javascript:alert(1)" }]), /http/);
+  });
+});
+
+describe("changes from flags", () => {
+  it("maps flags to task fields and clears with an empty string", () => {
+    assert.deepEqual(parseChanges({ due: "", priority: "1", status: "done" }), { due_date: null, priority: 1, status: "done" });
+  });
+  it("leaves out what wasn't given, and refuses nonsense", () => {
+    assert.deepEqual(parseChanges({}), {});
+    assert.throws(() => parseChanges({ due: "friday" }), /Invalid date/);
+    assert.throws(() => parseChanges({ priority: "5" }), /Invalid priority/);
+  });
+});

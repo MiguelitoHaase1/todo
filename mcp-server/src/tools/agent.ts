@@ -1,0 +1,110 @@
+/**
+ * Agents on the board: act first, Michael undoes (hypothesis 84430bc4).
+ * td_act, td_work, td_takeback, td_inbox. The rules live in the database
+ * functions, see supabase/migrations/20261214140000_agent_actions.sql.
+ */
+
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { act, inbox, logWork, takeBack } from "../_shared/agent.js";
+import { IsoDateSchema, PrioritySchema, TaskIdSchema } from "../schemas.js";
+import { toolResult } from "../util/result.js";
+
+const agent = z.string().min(1).max(60).default("Claude").describe("Who is acting, as Michael knows you: Claude, Grokbot, PA.");
+const title = z.string().min(1).max(200).describe("One plain line for his inbox: what you did or suggest. E.g. 'Moved the Aino call to Thursday'.");
+const links = z
+  .array(z.object({ label: z.string().max(60), url: z.string().url().max(2000) }))
+  .max(6)
+  .optional()
+  .describe("Links to the work: a Claude artifact, a draft, a session. They show on the card.");
+
+const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
+export function registerAgentTools(server: McpServer): void {
+  server.registerTool(
+    "td_inbox",
+    {
+      title: "Read Michael's agent inbox and what he has said no to",
+      description:
+        "Read this before you act on his tasks on your own initiative. Returns the latest agent actions and `feedback`: " +
+        "`noes` are changes he undid or rejected, with his reason, and `ask_first` lists the kinds of change that are suggestions only right now.",
+      inputSchema: { limit: z.number().int().min(1).max(100).default(20).optional() },
+      annotations: { ...annotations, readOnlyHint: true, idempotentHint: true },
+    },
+    async ({ limit }) => toolResult(await inbox(limit)),
+  );
+
+  server.registerTool(
+    "td_act",
+    {
+      title: "Change a task on your own initiative, with undo",
+      description:
+        "Use this when the change is YOUR idea or comes out of your work. It happens at once and shows in his inbox on the board with Undo. " +
+        "When he tells you what to change, use td_update, td_done or td_add instead.\n\n" +
+        "Without `id` it suggests a new task. New tasks always wait for his yes. Suggest one only if he committed to it himself.\n" +
+        "Set `suggest: true` when you're unsure. A kind of change he keeps undoing becomes a suggestion by itself.\n" +
+        "Mark something done only with proof, and link it. Never use this to send, pay, buy or book anything.\n\n" +
+        "Returns `outcome` ('done' or 'waiting for Michael') and `noes`: his latest undos of this kind. Read them.",
+      inputSchema: {
+        id: TaskIdSchema.optional(),
+        say: title,
+        why: z.string().min(1).max(600).describe("The reason, in one line he can judge it by."),
+        agent,
+        title: z.string().min(1).max(500).optional(),
+        description: z.string().max(20000).optional().describe("Replaces the description. Keep what he wrote. Empty string clears."),
+        priority: PrioritySchema.optional(),
+        due_date: z.union([IsoDateSchema, z.literal("")]).optional().describe("YYYY-MM-DD, or empty string to clear."),
+        status: z.enum(["open", "done", "dropped"]).optional(),
+        links,
+        suggest: z.boolean().default(false).optional().describe("Ask first instead of acting."),
+      },
+      annotations,
+    },
+    async (a) => {
+      const changes: Record<string, unknown> = {};
+      if (a.title !== undefined) changes.title = a.title;
+      if (a.description !== undefined) changes.description = a.description || null;
+      if (a.priority !== undefined) changes.priority = a.priority;
+      if (a.due_date !== undefined) changes.due_date = a.due_date || null;
+      if (a.status !== undefined) changes.status = a.status;
+      return toolResult(
+        await act({ agent: a.agent, title: a.say, why: a.why, changes, task: a.id, links: a.links, suggest: a.suggest }),
+      );
+    },
+  );
+
+  server.registerTool(
+    "td_work",
+    {
+      title: "Show your work on a card",
+      description:
+        "Put work you are doing, or have finished, on the board with links, so Michael finds it on the card and not in a chat. " +
+        "Call it when you start something that takes a while, and again with `ready: true` when it can be opened.",
+      inputSchema: {
+        id: TaskIdSchema.optional(),
+        say: title,
+        agent,
+        links,
+        ready: z.boolean().default(false).optional().describe("true when the work can be opened and used."),
+      },
+      annotations,
+    },
+    async (a) => toolResult(await logWork({ agent: a.agent, title: a.say, task: a.id, links: a.links, ready: a.ready })),
+  );
+
+  server.registerTool(
+    "td_takeback",
+    {
+      title: "Undo or reject an agent action",
+      description:
+        "Undo something an agent did, or reject a suggestion, when Michael says so. Pass his reason in his own words: other agents read it before they act. " +
+        "Only he accepts suggestions, on the board.",
+      inputSchema: {
+        action_id: z.string().uuid().describe("The action's id, from td_inbox."),
+        reason: z.string().max(1000).optional(),
+      },
+      annotations,
+    },
+    async ({ action_id, reason }) => toolResult(await takeBack(action_id, reason)),
+  );
+}

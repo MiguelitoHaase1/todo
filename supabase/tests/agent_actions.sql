@@ -1,0 +1,45 @@
+-- Behaviour of the inbox functions. Runs on the real database inside a
+-- transaction that always rolls back: the last statement raises the results.
+-- Each line reads "what should happen => what happened".
+--
+--   npx supabase db query --remote --yes -f supabase/tests/agent_actions.sql
+begin;
+create temp table r(n serial, step text, got text) on commit drop; grant all on r to anon; grant all on sequence r_n_seq to anon;
+insert into public.tasks(id,title,priority,due_date,sort_order) values ('00000000-0000-4000-8000-0000000000aa','T',2,'2030-01-01',5);
+set local role anon;
+do $$
+declare t uuid := '00000000-0000-4000-8000-0000000000aa'; j jsonb; x text; i int; ids uuid[]:='{}';
+begin
+  j := public.agent_act('t','Move T','because','{"due_date":"2030-01-05"}',t);
+  insert into r(step,got) select 'move applied: done move 2030-01-05 null', concat_ws(' ',j->>'outcome',j#>>'{row,action}',due_date,coalesce(sort_order::text,'null')) from public.tasks where id=t;
+  insert into r(step,got) select 'event: deferred 2030-01-01>2030-01-05 agent', concat_ws(' ',event_type,previous_value||'>'||new_value,source) from public.task_events where task_id=t;
+  j := public.agent_decide((j#>>'{row,id}')::uuid,'undo','too late');
+  insert into r(step,got) select 'undo: 2030-01-01 undone', due_date||' '||(j#>>'{row,status}') from public.tasks where id=t;
+  j := public.agent_act('t','P','w','{"priority":0,"title":"T2"}',t);
+  update public.tasks set priority=4 where id=t;
+  j := public.agent_decide((j#>>'{row,id}')::uuid,'undo');
+  insert into r(step,got) select 'undo keeps his priority: T 4 ["priority"]', title||' '||priority||' '||(j->>'kept_his_change') from public.tasks where id=t;
+  j := public.agent_act('t','New','w','{"title":"N","due_date":"2030-02-02","priority":1}');
+  insert into r(step,got) values ('add is a suggestion', concat_ws(' ',j->>'outcome','/',j->>'asked_because'));
+  j := public.agent_decide((j#>>'{row,id}')::uuid,'accept');
+  insert into r(step,got) select 'accepted: N 1 open agent', concat_ws(' ',title,priority,status,created_by) from public.tasks where id=(j#>>'{row,task_id}')::uuid;
+  j := public.agent_decide((j#>>'{row,id}')::uuid,'undo');
+  insert into r(step,got) select 'undo add: dropped', status from public.tasks where id=(j#>>'{row,task_id}')::uuid;
+  for i in 6..7 loop j := public.agent_act('t','m','w',jsonb_build_object('due_date','2030-01-0'||i),t); perform public.agent_decide((j#>>'{row,id}')::uuid,'undo'); end loop;
+  j := public.agent_act('t','m','w','{"due_date":"2030-01-08"}',t);
+  insert into r(step,got) values ('after 3 undos it asks', concat_ws(' ',j->>'outcome','/',j->>'asked_because','noes',jsonb_array_length(j->'noes'),j#>>'{noes,2,feedback}'));
+  perform public.agent_decide((j#>>'{row,id}')::uuid,'accept');
+  for i in 10..11 loop j := public.agent_act('t','m','w',jsonb_build_object('due_date','2030-01-'||i),t); perform public.agent_decide((j#>>'{row,id}')::uuid,'accept'); end loop;
+  j := public.agent_act('t','m','w','{"due_date":"2030-01-12"}',t);
+  insert into r(step,got) values ('after 3 accepts it acts again: done', j->>'outcome');
+  insert into r(step,got) select 'status done stamps', (public.agent_act('t','d','w','{"status":"done"}',t)->>'outcome');
+  insert into r(step,got) select 'completed_at set', (completed_at is not null)::text from public.tasks where id=t;
+  perform public.agent_log_work('t','writing',t,'[{"label":"a","url":"u"}]'); j := public.agent_log_work('t','ready now',t,'[]',true);
+  insert into r(step,got) select 'one work row, ready, keeps link', count(*)||' '||min(status)||' '||(min(links::text)) from public.agent_actions where kind='work' and task_id=t;
+  begin perform public.agent_act('t','x','w','{"created_by":"michael"}',t); exception when others then insert into r(step,got) values('bad field refused',sqlerrm); end;
+  begin perform public.agent_act('t','x','w','{"status":"done"}',t); exception when others then insert into r(step,got) values('no-op refused',sqlerrm); end;
+  insert into r(step,got) values ('feedback', (public.agent_feedback()->>'ask_first')||' '||(public.agent_feedback()->>'record'));
+end $$;
+reset role;
+do $$ declare x text; begin select string_agg(step||' => '||coalesce(got,'NULL'), E'\n' order by n) into x from r; raise exception E'RESULTS\n%', x; end $$;
+rollback;
