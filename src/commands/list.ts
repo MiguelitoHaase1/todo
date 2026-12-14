@@ -1,37 +1,33 @@
 import { sbSelect, type Task } from "../supabase.ts";
 import { formatTaskRow } from "../format.ts";
 
+function flagValue(args: string[], flag: string): string | undefined {
+  const i = args.indexOf(flag);
+  return i === -1 ? undefined : args[i + 1];
+}
+
+/** PostgREST filters for `td list`. `--since` = changed or finished on or after that day. */
+export function listFilters(args: string[], today: string): string[] {
+  const filters: string[] = [];
+  const status = flagValue(args, "--status") ?? "open";
+  if (status !== "all") filters.push(`status=eq.${status}`);
+
+  const due = args.includes("--today") ? today : flagValue(args, "--due");
+  if (due) filters.push(`due_date=eq.${due}`);
+
+  if (args.includes("--since")) {
+    const since = flagValue(args, "--since") ?? "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) throw new Error("--since must be YYYY-MM-DD");
+    // Backlog jobs touch finished rows too, so only completed_at says when a task was done.
+    filters.push(`${status === "done" ? "completed_at" : "updated_at"}=gte.${since}`);
+  }
+  return filters;
+}
+
 export async function cmdList(args: string[]): Promise<void> {
   const jsonMode = args.includes("--json");
   const todayOnly = args.includes("--today");
-
-  // Parse --status flag (default: open)
-  let statusFilter = "open";
-  const statusIdx = args.indexOf("--status");
-  if (statusIdx !== -1 && args[statusIdx + 1]) {
-    statusFilter = args[statusIdx + 1];
-  }
-
-  // Parse --due <date> flag (YYYY-MM-DD)
-  let dueFilter: string | null = null;
-  const dueIdx = args.indexOf("--due");
-  if (dueIdx !== -1 && args[dueIdx + 1]) {
-    dueFilter = args[dueIdx + 1];
-  }
-
-  // Build query filters
-  const filters: string[] = [];
-
-  if (statusFilter !== "all") {
-    filters.push(`status=eq.${statusFilter}`);
-  }
-
-  if (todayOnly) {
-    const today = new Date().toISOString().slice(0, 10);
-    filters.push(`due_date=eq.${today}`);
-  } else if (dueFilter) {
-    filters.push(`due_date=eq.${dueFilter}`);
-  }
+  const filters = listFilters(args, new Date().toISOString().slice(0, 10));
 
   const query = filters.join("&");
   const tasks = await sbSelect<Task>("tasks", query, "priority.asc,due_date.asc.nullslast");

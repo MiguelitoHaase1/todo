@@ -24,7 +24,7 @@ const USAGE = `td — headless brain task CLI
 
 Commands:
   td add "title" [-p 0-4] [--due YYYY-MM-DD]   Create a task
-  td list [--today] [--due DATE] [--status ...]   List tasks
+  td list [--today] [--due DATE] [--status ...] [--since DATE]   List tasks (--since: changed or done since)
   td done <id> [-n "what happened"]              Mark task complete, optionally say how it went
   td edit <id> [--title ...] [-d ...] [-p 0-4] [--due DATE] [--notes ...]   Update a task (alias: update)
   td show <id>                                   Show task details
