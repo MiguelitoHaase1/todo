@@ -5,9 +5,12 @@
 
 import { parseArgs } from "node:util";
 import { act, inbox, logWork, takeBack, toChanges, type WorkLink } from "../agent.ts";
+import { mergeNote } from "../format.ts";
+import { resolveTaskOrThrow } from "../supabase.ts";
 
-export const AGENT_USAGE = `  td act <id> --say "…" --why "…" [--due DATE] [-p 0-4] [--status done|dropped|open] [--title …] [-d …]
-                                                 Change a task yourself. Shows in his inbox with Undo
+export const AGENT_USAGE = `  td act <id> --say "…" --why "…" [--due DATE] [-p 0-4] [--status done|dropped|open] [--title …] [-d …] [--append …]
+                                                 Change a task yourself. Shows in his inbox with Undo.
+                                                 --append adds to the description, -d replaces it
   td suggest [<id>] --say "…" --why "…" [same]   Ask first. Without an id it suggests a new task
   td work [<id>] --say "…" [--link "Label=URL"] [--ready]
                                                  Show work in progress, or ready, on a card
@@ -52,6 +55,7 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
       status: { type: "string" },
       title: { type: "string" },
       description: { type: "string", short: "d" },
+      append: { type: "string" },
       link: { type: "string", multiple: true, default: [] },
       ready: { type: "boolean", default: false },
       json: { type: "boolean", default: false },
@@ -70,5 +74,11 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
   if (command === "work") return print(await logWork({ agent: v.agent, title: v.say, task: id, links, ready: v.ready }));
   if (command === "act" && !id) throw new Error("td act needs a task id. For a new task use td suggest.");
   if (!v.why) throw new Error("--why is missing: one line on the reason. It is what Michael reads.");
+  if (v.append !== undefined) {
+    if (!id) throw new Error("--append needs a task id.");
+    if (v.description !== undefined) throw new Error("Use --append or -d, not both.");
+    if (!v.append.trim()) throw new Error("--append is empty.");
+    v.description = mergeNote((await resolveTaskOrThrow(id)).description, v.append) ?? undefined;
+  }
   print(await act({ agent: v.agent, title: v.say, why: v.why, changes: parseChanges(v), task: id, links, suggest: command === "suggest" }));
 }

@@ -114,6 +114,11 @@ export async function takeBack(id: string, feedback?: string): Promise<{ row: Ag
 // Not the old and new field values: one edited description would fill the agent's context.
 const INBOX_COLUMNS = "id,created_at,agent,kind,action,task_id,title,why,links,status,feedback,decided_at";
 
+/** What agents did on one card, newest first, with his answers. */
+export async function cardActions(taskId: string, limit = 10): Promise<AgentAction[]> {
+  return sbSelect<AgentAction>("agent_actions", `task_id=eq.${taskId}&limit=${limit}`, "created_at.desc", INBOX_COLUMNS);
+}
+
 /** What is in his inbox, and what he has said no to. Read this before acting. */
 export async function inbox(limit = 20): Promise<{ actions: AgentAction[]; feedback: unknown }> {
   const [actions, feedback] = await Promise.all([

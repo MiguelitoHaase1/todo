@@ -197,6 +197,29 @@ export async function emitTaskEvent(event: TaskEvent): Promise<void> {
   }
 }
 
+export interface CardFile {
+  filename: string;
+  mime: string | null;
+  size_bytes: number | null;
+  /** Opens without a login, for an hour. Null when it couldn't be made. */
+  url: string | null;
+}
+
+/** The files on a card. They sit in a private bucket, so each gets a link that expires. */
+export async function cardFiles(taskId: string): Promise<CardFile[]> {
+  const rows = await sbSelect<{ filename: string; path: string; mime: string | null; size_bytes: number | null }>(
+    "task_attachments", `task_id=eq.${taskId}`, "created_at.asc", "filename,path,mime,size_bytes",
+  );
+  const { url, key } = requireEnv();
+  return Promise.all(rows.map(async ({ path, ...file }) => {
+    const res = await fetch(`${url}/storage/v1/object/sign/task-files/${encodeURI(path)}`, {
+      method: "POST", headers: headers(key), body: JSON.stringify({ expiresIn: 3600 }),
+    });
+    if (!res.ok) console.error(`[supabase] no link for ${file.filename}: ${res.status}`);
+    return { ...file, url: res.ok ? `${url}/storage/v1${((await res.json()) as { signedURL: string }).signedURL}` : null };
+  }));
+}
+
 export interface Task {
   id: string;
   title: string;

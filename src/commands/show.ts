@@ -1,4 +1,5 @@
-import { resolveTask, sbSelect, linkDirection, type Task, type TaskLabel, type TaskLink, type LinkType } from "../supabase.ts";
+import { cardActions } from "../agent.ts";
+import { cardFiles, resolveTask, sbSelect, linkDirection, type Task, type TaskLabel, type TaskLink, type LinkType } from "../supabase.ts";
 import { formatTaskDetail, shortId } from "../format.ts";
 
 interface LinkedTask {
@@ -46,7 +47,7 @@ export async function cmdShow(args: string[]): Promise<void> {
 
   const task = await resolveTask(id);
 
-  const [labelNames, linkedTasks] = await Promise.all([
+  const [labelNames, linkedTasks, files, agentActions] = await Promise.all([
     sbSelect<TaskLabel>(
       "task_labels",
       `task_id=eq.${task.id}&select=label_id,labels(name,label_type)`,
@@ -56,10 +57,12 @@ export async function cmdShow(args: string[]): Promise<void> {
       )
       .catch(() => [] as string[]),
     getLinkedTasks(task.id),
+    cardFiles(task.id),
+    cardActions(task.id),
   ]);
 
   if (jsonMode) {
-    console.log(JSON.stringify({ ...task, labels: labelNames, links: linkedTasks }, null, 2));
+    console.log(JSON.stringify({ ...task, labels: labelNames, links: linkedTasks, files, agent_actions: agentActions }, null, 2));
   } else {
     let output = formatTaskDetail(task, labelNames);
     if (linkedTasks.length > 0) {
@@ -67,6 +70,10 @@ export async function cmdShow(args: string[]): Promise<void> {
       for (const lt of linkedTasks) {
         output += `\n    ${shortId(lt.id)}  ${lt.direction}  ${lt.title}`;
       }
+    }
+    if (files.length > 0) {
+      output += "\n\n  Files:";
+      for (const f of files) output += `\n    ${f.filename}${f.url ? `\n      ${f.url}` : ""}`;
     }
     console.log(output);
   }

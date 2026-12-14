@@ -227,7 +227,7 @@ The board has an inbox behind the bell. It shows what agents did, with Undo, and
 with Accept and Reject. These four tools fill it.
 
 #### `td_inbox`
-The latest agent actions, and `feedback`: `noes` (what he undid or rejected, with his reason) and
+The latest agent actions, and `feedback`: `noes` (what he undid or rejected, with his reason), `record` (how often each kind was kept, called good, undone) and
 `ask_first` (kinds of change that are suggestions only right now). Read it before you act.
 
 #### `td_act`
@@ -256,6 +256,17 @@ opened. Until then the card says the agent is working.
 Undo an action or reject a suggestion when he says so. If a newer change to the same field sits on
 top, undo that one first. `action_id` from `td_inbox`, and `reason` in
 his words. Only he accepts, on the board.
+
+### Do it now, from a card
+
+He can type a prompt inside a card. `ask_pa()` stores it in `task_asks`, and only his own sign-in gets past it: the
+agents' key can read the rows and mark them posted, nothing more. `my-crm/bin/ask-poller.mjs` on the Mac mini (launchd
+`com.haase.crm-ask-poller`, shared with the CRM) posts each row to `#pa` once, and the `pa` session does the work. How it
+answers on the card is in `~/AI/pa/bin/dispatch-prompt.template.md`. It signs its work `--agent PA`, because the board
+looks for that name to know that the prompt was picked up.
+
+`td show <id> --json` gives the whole card, with `files` (links that work for an hour) and `agent_actions`.
+`td act <id> --append "…"` adds to the description and leaves his own text alone.
 
 ## Rules for an agent using it
 
