@@ -4,6 +4,7 @@
 --
 --   npx supabase db query --remote --yes -f supabase/tests/agent_actions.sql
 begin;
+delete from private.board_owner; -- as before his first sign-in, so this runs without a key
 create temp table r(n serial, step text, got text) on commit drop; grant all on r to anon; grant all on sequence r_n_seq to anon;
 insert into public.tasks(id,title,priority,due_date,sort_order) values ('00000000-0000-4000-8000-0000000000aa','T',2,'2030-01-01',5);
 set local role anon;
@@ -64,6 +65,22 @@ begin
   j := public.agent_decide((j#>>'{row,id}')::uuid,'undo');
   insert into r(step,got) select 'undo add leaves a finished task: done ["status"]', status||' '||(j->>'kept_his_change') from public.tasks where id=(j#>>'{row,task_id}')::uuid;
   begin perform public.set_next_task(gen_random_uuid()); exception when others then insert into r(step,got) values('next on a missing card is refused',sqlerrm); end;
+  -- plain edits by an agent's tools (e1df4fa4)
+  insert into public.tasks(id,title,priority,description) values ('00000000-0000-4000-8000-0000000000dd','D',2,'Mine.');
+  t := '00000000-0000-4000-8000-0000000000dd';
+  update public.tasks set description = E'Mine.\nOne' where id=t;
+  insert into public.task_events(task_id,event_type,previous_value,new_value,source) values (t,'description_changed','Mine.',E'Mine.\nOne','cli');
+  update public.tasks set description = E'Mine.\nOne\nTwo' where id=t;
+  insert into public.task_events(task_id,event_type,previous_value,new_value,source) values (t,'description_changed',E'Mine.\nOne',E'Mine.\nOne\nTwo','cli');
+  insert into public.task_events(task_id,event_type,previous_value,new_value,source) values (t,'description_changed','x','y','pwa');
+  insert into r(step,got) select 'two edits, one row: 1 Added to the description', count(*)||' '||min(title) from public.agent_actions where task_id=t;
+  select public.agent_decide(id,'undo') into j from public.agent_actions where task_id=t;
+  insert into r(step,got) select 'undo gives back his text: Mine.', description from public.tasks where id=t;
+  insert into public.task_events(task_id,event_type,previous_value,new_value,source) values (t,'description_changed','Mine.','Other','mcp');
+  insert into r(step,got) select 'an edit after an undo is a new row: An agent, Changed the description', agent||', '||title from public.agent_actions where task_id=t and status='applied';
+  update public.tasks set status='done' where id=t;
+  insert into public.task_events(task_id,event_type,previous_value,new_value,source) values (t,'description_changed','Other','Z','cli');
+  insert into r(step,got) select 'a closed task makes no news: 2', count(*)::text from public.agent_actions where task_id=t;
 end $$;
 reset role;
 do $$ declare x text; begin select string_agg(step||' => '||coalesce(got,'NULL'), E'\n' order by n desc) into x from r; raise exception E'RESULTS\n%', x; end $$;
