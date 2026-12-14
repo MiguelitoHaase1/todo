@@ -77,6 +77,8 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
   if (v.append !== undefined) {
     if (!id) throw new Error("--append needs a task id.");
     if (v.description !== undefined) throw new Error("Use --append or -d, not both.");
+    // A suggestion can wait for days, and accepting it would put back the text of today.
+    if (command === "suggest") throw new Error("--append works with td act. He can undo it there.");
     if (!v.append.trim()) throw new Error("--append is empty.");
     v.description = mergeNote((await resolveTaskOrThrow(id)).description, v.append) ?? undefined;
   }
