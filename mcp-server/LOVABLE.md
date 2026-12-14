@@ -74,6 +74,11 @@ more times.
 | `td_link` | `source_id`, `target_id`, `link_type` (`related`·`parent`) | Links two tasks. Fails if they're already linked |
 | `td_unlink` | `source_id`, `target_id` | Removes the links between two tasks |
 | `td_triage_execute` | `reply`, e.g. `"drop 1 3, defer 2, keep 4"` | Applies triage. **Defer** moves the due date one week out |
+| `td_act` | `say`, `why` (required), `id`, plus the fields to change | A change I didn't ask for. It lands in the board's inbox with Undo. Without `id` it suggests a new task |
+| `td_work` | `say`, `id`, `links`, `ready` | Shows your work on a card, with links |
+| `td_takeback` | `action_id`, `reason` | Undoes or rejects an action when I say so |
+
+`td_inbox` (no arguments) shows what agents did and what I said no to. Read it before `td_act`.
 
 `td_edit` is the same tool as `td_update`.
 
