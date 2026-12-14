@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseDotEnv, loadDotEnv } from "./env.ts";
+import { parseDotEnv, loadBoardKey, loadDotEnv } from "./env.ts";
 
 const VARS = ["SUPABASE_URL", "SUPABASE_KEY"];
 let saved: Record<string, string | undefined> = {};
@@ -169,5 +169,37 @@ describe("requireEnv — still fails loudly when there is nothing to load", () =
     } finally {
       rmSync(empty, { recursive: true, force: true });
     }
+  });
+});
+
+describe("loadBoardKey — the agents' key to the locked board (5f6d56f7)", () => {
+  let dir: string;
+  let saved: string | undefined;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "board-key-"));
+    saved = process.env.TODO_BOARD_KEY;
+    delete process.env.TODO_BOARD_KEY;
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+    if (saved === undefined) delete process.env.TODO_BOARD_KEY;
+    else process.env.TODO_BOARD_KEY = saved;
+  });
+
+  it("reads the header line, the same file curl uses", () => {
+    const file = join(dir, "board-header");
+    writeFileSync(file, "x-board-key: abc123\n");
+    assert.equal(loadBoardKey(file), "abc123");
+  });
+
+  it("the env var wins, for Vercel", () => {
+    process.env.TODO_BOARD_KEY = " from-env\n";
+    assert.equal(loadBoardKey(join(dir, "nope")), "from-env");
+  });
+
+  it("throws when there is none, because an empty list would look clean", () => {
+    assert.throws(() => loadBoardKey(join(dir, "nope")), /Missing the board key/);
+    writeFileSync(join(dir, "bad"), "abc123\n");
+    assert.throws(() => loadBoardKey(join(dir, "bad")), /Missing the board key/);
   });
 });

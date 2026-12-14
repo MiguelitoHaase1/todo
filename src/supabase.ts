@@ -3,7 +3,7 @@
  * Uses fetch directly — no SDK dependency.
  */
 
-import { loadDotEnv } from "./env.ts";
+import { loadBoardKey, loadDotEnv } from "./env.ts";
 
 /**
  * Resolve credentials, shell first then the package env file.
@@ -35,6 +35,7 @@ function headers(key: string): Record<string, string> {
   return {
     apikey: key,
     Authorization: `Bearer ${key}`,
+    "x-board-key": loadBoardKey(),
     "Content-Type": "application/json",
   };
 }

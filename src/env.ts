@@ -23,6 +23,7 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -124,4 +125,26 @@ export function loadDotEnv(root: string = PKG_ROOT): void {
   for (const [key, val] of Object.entries(fromFile)) {
     if (forced.has(key) || process.env[key] === undefined) process.env[key] = val;
   }
+}
+
+/**
+ * The agents' key to the board, since 2026-12-14 (hypothesis 5f6d56f7). The
+ * publishable key is in the board's public page, so it no longer opens the
+ * task tables by itself. See "The lock" in mcp-server/MCP.md.
+ *
+ * On Michael's machine it lives in one file, written as a ready-made header
+ * line so shell scripts can pass it with `curl -H @file` and it never shows up
+ * in a process list. On Vercel it is the TODO_BOARD_KEY env var.
+ *
+ * Throws when there is none. Without it every read comes back empty, and an
+ * empty list looks exactly like a clean one.
+ */
+export const BOARD_HEADER_FILE = join(homedir(), ".config", "todolist", "board-header");
+
+export function loadBoardKey(file: string = BOARD_HEADER_FILE): string {
+  const fromEnv = process.env.TODO_BOARD_KEY?.trim();
+  if (fromEnv) return fromEnv;
+  const match = existsSync(file) && /^x-board-key:\s*(\S+)\s*$/.exec(readFileSync(file, "utf8"));
+  if (!match) throw new Error(`Missing the board key: no TODO_BOARD_KEY, and none in ${file}.`);
+  return match[1]!;
 }
