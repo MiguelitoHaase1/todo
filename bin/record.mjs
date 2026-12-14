@@ -18,10 +18,21 @@
 // cannot be stored. Every output carries `schema: "ready" | "pending"`.
 
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export function client(url, key, fetchFn = fetch) {
+// The agents' key to the board (2026-12-14), one ready-made header line. Same
+// file as src/env.ts. Without it every read comes back empty, so throw instead.
+export function boardKey(file = join(homedir(), ".config", "todolist", "board-header")) {
+  const match = /^x-board-key:\s*(\S+)\s*$/.exec(readFileSync(file, "utf-8"));
+  if (!match) throw new Error(`no x-board-key line in ${file}`);
+  return match[1];
+}
+
+export function client(url, key, fetchFn = fetch, board = null) {
   const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+  if (board) headers["x-board-key"] = board;
   async function call(method, path, body, extra = {}) {
     const res = await fetchFn(`${url}/rest/v1/${path}`, {
       method,
@@ -170,7 +181,7 @@ async function main(argv) {
   const [cmd, ...rest] = argv;
   const { SUPABASE_URL: url, SUPABASE_KEY: key } = process.env;
   if (!url || !key) throw new Error("Missing SUPABASE_URL or SUPABASE_KEY: source ~/AI/Products/todolist/.env first");
-  const sb = client(url, key);
+  const sb = client(url, key, fetch, boardKey());
   let out;
   if (cmd === "pending") {
     const i = rest.indexOf("--since");
