@@ -60,11 +60,12 @@ export async function sbSelect<T>(
   table: string,
   query = "",
   orderBy?: string,
+  columns = "*",
 ): Promise<T[]> {
   const { url, key } = requireEnv();
   const order = orderBy ? `&order=${orderBy}` : "";
   const qs = query ? `&${query}` : "";
-  const res = await fetch(`${url}/rest/v1/${table}?select=*${qs}${order}`, {
+  const res = await fetch(`${url}/rest/v1/${table}?select=${columns}${qs}${order}`, {
     headers: headers(key),
   });
   if (!res.ok) {
@@ -172,11 +173,10 @@ export async function sbRpc<T>(fn: string, args: Record<string, unknown>): Promi
     body: JSON.stringify(args),
   });
   if (res.ok) return res.json();
-  const body = await res.json().catch(() => null) as { code?: string; message?: string } | null;
+  const body = await res.clone().json().catch(() => null) as { code?: string; message?: string } | null;
   // P0001 is a `raise exception` in our own functions. Anything else may hold schema detail.
   if (body?.code === "P0001" && body.message) throw new Error(body.message);
-  console.error(`[supabase] rpc ${fn} failed: ${res.status} ${JSON.stringify(body)}`);
-  throw new Error(`Supabase rpc ${fn} failed (status ${res.status})`);
+  throw await sanitizedError("POST", `rpc/${fn}`, res);
 }
 
 export interface TaskEvent {

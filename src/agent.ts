@@ -21,8 +21,6 @@ export interface AgentAction {
   task_id: string | null;
   title: string;
   why: string | null;
-  changes: Record<string, unknown>;
-  previous: Record<string, unknown>;
   links: WorkLink[];
   status: "applied" | "pending" | "accepted" | "rejected" | "undone" | "working" | "ready";
   feedback: string | null;
@@ -42,6 +40,24 @@ export function checkLinks(links: WorkLink[] = []): WorkLink[] {
     if (!/^https?:\/\//i.test(url)) throw new Error(`link must start with http(s)://, got "${url}"`);
     return { label: label.trim() || new URL(url).hostname, url };
   });
+}
+
+/** What an agent may change, as a task patch. "" clears a date or description, as in td edit. */
+export function toChanges(input: {
+  title?: string;
+  description?: string;
+  priority?: number;
+  due_date?: string;
+  status?: string;
+}): Record<string, unknown> {
+  const { title, description, priority, due_date, status } = input;
+  return Object.fromEntries(Object.entries({
+    title,
+    description: description === "" ? null : description,
+    priority,
+    due_date: due_date === "" ? null : due_date,
+    status,
+  }).filter(([, v]) => v !== undefined));
 }
 
 async function fullId(id?: string): Promise<string | null> {
@@ -95,10 +111,13 @@ export async function takeBack(id: string, feedback?: string): Promise<{ row: Ag
   });
 }
 
+// Not the old and new field values: one edited description would fill the agent's context.
+const INBOX_COLUMNS = "id,created_at,agent,kind,action,task_id,title,why,links,status,feedback,decided_at";
+
 /** What is in his inbox, and what he has said no to. Read this before acting. */
 export async function inbox(limit = 20): Promise<{ actions: AgentAction[]; feedback: unknown }> {
   const [actions, feedback] = await Promise.all([
-    sbSelect<AgentAction>("agent_actions", `limit=${limit}`, "created_at.desc"),
+    sbSelect<AgentAction>("agent_actions", `limit=${limit}`, "created_at.desc", INBOX_COLUMNS),
     sbRpc<unknown>("agent_feedback", {}),
   ]);
   return { actions, feedback };

@@ -6,7 +6,7 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { act, inbox, logWork, takeBack } from "../_shared/agent.js";
+import { act, inbox, logWork, takeBack, toChanges } from "../_shared/agent.js";
 import { IsoDateSchema, PrioritySchema, TaskIdSchema } from "../schemas.js";
 import { toolResult } from "../util/result.js";
 
@@ -60,17 +60,10 @@ export function registerAgentTools(server: McpServer): void {
       },
       annotations,
     },
-    async (a) => {
-      const changes: Record<string, unknown> = {};
-      if (a.title !== undefined) changes.title = a.title;
-      if (a.description !== undefined) changes.description = a.description || null;
-      if (a.priority !== undefined) changes.priority = a.priority;
-      if (a.due_date !== undefined) changes.due_date = a.due_date || null;
-      if (a.status !== undefined) changes.status = a.status;
-      return toolResult(
-        await act({ agent: a.agent, title: a.say, why: a.why, changes, task: a.id, links: a.links, suggest: a.suggest }),
-      );
-    },
+    async (a) =>
+      toolResult(
+        await act({ agent: a.agent, title: a.say, why: a.why, changes: toChanges(a), task: a.id, links: a.links, suggest: a.suggest }),
+      ),
   );
 
   server.registerTool(

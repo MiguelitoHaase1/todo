@@ -12,7 +12,7 @@ function fake(routes) {
     const [status, data] = hit ? hit[2](path, body) : [404, { message: "no route" }];
     return { ok: status < 300, status, text: async () => (data === undefined ? "" : JSON.stringify(data)) };
   };
-  return { sb: client("https://x", "k", fetchFn), calls };
+  return { sb: client("https://x", "k", "board", fetchFn), calls };
 }
 
 const T1 = { id: "t1", title: "Send offer", description: null, notes: "Peter said yes", status: "done" };

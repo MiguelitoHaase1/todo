@@ -1,5 +1,5 @@
 import { sbSelect, type Task } from "../supabase.ts";
-import { formatTaskRow } from "../format.ts";
+import { formatTaskRow, todayIso } from "../format.ts";
 
 function flagValue(args: string[], flag: string): string | undefined {
   const i = args.indexOf(flag);
@@ -27,7 +27,7 @@ export function listFilters(args: string[], today: string): string[] {
 export async function cmdList(args: string[]): Promise<void> {
   const jsonMode = args.includes("--json");
   const todayOnly = args.includes("--today");
-  const filters = listFilters(args, new Date().toISOString().slice(0, 10));
+  const filters = listFilters(args, todayIso());
 
   const query = filters.join("&");
   const tasks = await sbSelect<Task>("tasks", query, "priority.asc,due_date.asc.nullslast");

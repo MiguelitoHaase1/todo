@@ -4,7 +4,7 @@
  */
 
 import { parseArgs } from "node:util";
-import { act, inbox, logWork, takeBack, type WorkLink } from "../agent.ts";
+import { act, inbox, logWork, takeBack, toChanges, type WorkLink } from "../agent.ts";
 
 export const AGENT_USAGE = `  td act <id> --say "…" --why "…" [--due DATE] [-p 0-4] [--status done|dropped|open] [--title …] [-d …]
                                                  Change a task yourself. Shows in his inbox with Undo
@@ -20,22 +20,23 @@ export function parseLink(raw: string): WorkLink {
   return at > 0 ? { label: raw.slice(0, at), url: raw.slice(at + 1) } : { label: "", url: raw };
 }
 
-/** Flags to a task patch. "" clears a date or description, as in td edit. */
-export function parseChanges(v: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  if (v.due !== undefined) {
-    if (v.due !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(String(v.due))) throw new Error(`Invalid date: ${v.due}`);
-    out.due_date = v.due || null;
-  }
-  if (v.priority !== undefined) {
-    if (!/^[0-4]$/.test(String(v.priority))) throw new Error(`Invalid priority: ${v.priority}`);
-    out.priority = Number(v.priority);
-  }
-  if (v.status !== undefined) out.status = v.status;
-  if (v.title !== undefined) out.title = v.title;
-  if (v.description !== undefined) out.description = v.description || null;
-  if (v.notes !== undefined) out.notes = v.notes;
-  return out;
+/** Flags are text: check them, then make the task patch. */
+export function parseChanges(v: {
+  title?: string;
+  description?: string;
+  priority?: string;
+  due?: string;
+  status?: string;
+}): Record<string, unknown> {
+  if (v.due && !/^\d{4}-\d{2}-\d{2}$/.test(v.due)) throw new Error(`Invalid date: ${v.due}`);
+  if (v.priority !== undefined && !/^[0-4]$/.test(v.priority)) throw new Error(`Invalid priority: ${v.priority}`);
+  return toChanges({
+    title: v.title,
+    description: v.description,
+    priority: v.priority === undefined ? undefined : Number(v.priority),
+    due_date: v.due,
+    status: v.status,
+  });
 }
 
 export async function cmdAgent(command: string, args: string[]): Promise<void> {
@@ -51,7 +52,6 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
       status: { type: "string" },
       title: { type: "string" },
       description: { type: "string", short: "d" },
-      notes: { type: "string" },
       link: { type: "string", multiple: true, default: [] },
       ready: { type: "boolean", default: false },
       json: { type: "boolean", default: false },
