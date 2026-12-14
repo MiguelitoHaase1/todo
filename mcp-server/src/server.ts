@@ -19,6 +19,7 @@ import { registerTriageListTool } from "./tools/triage-list.js";
 import { registerTriageExecuteTool } from "./tools/triage-execute.js";
 import { registerMorningContextTool } from "./tools/morning-context.js";
 import { registerPlanTomorrowContextTool } from "./tools/plan-tomorrow-context.js";
+import { registerAgentTools } from "./tools/agent.js";
 
 export const server = new McpServer({
   name: "todolist-mcp-server",
@@ -40,3 +41,6 @@ registerEditTool(server);
 registerLinkTool(server);
 registerUnlinkTool(server);
 registerTriageExecuteTool(server);
+
+// Acting on the board for Michael, with undo
+registerAgentTools(server);

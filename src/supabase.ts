@@ -159,12 +159,32 @@ export async function sbDelete(
   }
 }
 
+/**
+ * Call a database function. Unlike the table helpers this passes the
+ * function's own message on: those are written for the agent to read
+ * ("nothing to change, the task already looks like that").
+ */
+export async function sbRpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const { url, key } = requireEnv();
+  const res = await fetch(`${url}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: headers(key),
+    body: JSON.stringify(args),
+  });
+  if (res.ok) return res.json();
+  const body = await res.json().catch(() => null) as { code?: string; message?: string } | null;
+  // P0001 is a `raise exception` in our own functions. Anything else may hold schema detail.
+  if (body?.code === "P0001" && body.message) throw new Error(body.message);
+  console.error(`[supabase] rpc ${fn} failed: ${res.status} ${JSON.stringify(body)}`);
+  throw new Error(`Supabase rpc ${fn} failed (status ${res.status})`);
+}
+
 export interface TaskEvent {
   task_id: string;
   event_type: "created" | "status_changed" | "priority_changed" | "deferred" | "due_date_set" | "title_changed" | "description_changed" | "note_added";
   previous_value?: string | null;
   new_value?: string | null;
-  source: "cli" | "imessage" | "discord" | "pwa" | "morning" | "triage" | "plan_tomorrow" | "mcp";
+  source: "cli" | "imessage" | "discord" | "pwa" | "morning" | "triage" | "plan_tomorrow" | "mcp" | "agent";
 }
 
 /** Fire-and-forget audit event. Logs to stderr on failure but never throws. */

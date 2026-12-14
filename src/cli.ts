@@ -19,6 +19,7 @@ import { cmdTriage } from "./commands/triage.ts";
 import { cmdGroom } from "./commands/groom.ts";
 import { cmdLink } from "./commands/link.ts";
 import { cmdUnlink } from "./commands/unlink.ts";
+import { AGENT_USAGE, cmdAgent } from "./commands/agent.ts";
 
 const USAGE = `td — headless brain task CLI
 
@@ -34,6 +35,9 @@ Commands:
   td groom exec "1 drop, 2 soon:tue"             Execute a groom reply
   td link <a> <b> [--type=related|parent]         Link two tasks
   td unlink <a> <b>                               Remove a link
+
+For agents:
+${AGENT_USAGE}
 
 Flags:
   --json    Machine-readable JSON output
@@ -80,6 +84,13 @@ async function main() {
       break;
     case "unlink":
       await cmdUnlink(rest);
+      break;
+    case "act":
+    case "suggest":
+    case "work":
+    case "takeback":
+    case "inbox":
+      await cmdAgent(command, rest);
       break;
     default:
       console.error(`Unknown command: ${command}\n`);
