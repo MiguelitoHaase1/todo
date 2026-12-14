@@ -11,7 +11,7 @@ import { IsoDateSchema, PrioritySchema, TaskIdSchema } from "../schemas.js";
 import { toolResult } from "../util/result.js";
 
 const agent = z.string().min(1).max(60).default("Claude").describe("Who is acting, as Michael knows you: Claude, Grokbot, PA.");
-const title = z.string().min(1).max(200).describe("One plain line for his inbox: what you did or suggest. E.g. 'Moved the Aino call to Thursday'.");
+const title = z.string().min(1).max(200).describe("One plain line for his inbox: what you did or suggest. E.g. 'Moved the Jansen call to Thursday'.");
 const links = z
   .array(z.object({ label: z.string().max(60), url: z.string().url().max(2000) }))
   .max(6)

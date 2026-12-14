@@ -39,7 +39,32 @@ begin
   begin perform public.agent_act('t','x','w','{"created_by":"michael"}',t); exception when others then insert into r(step,got) values('bad field refused',sqlerrm); end;
   begin perform public.agent_act('t','x','w','{"status":"done"}',t); exception when others then insert into r(step,got) values('no-op refused',sqlerrm); end;
   insert into r(step,got) values ('feedback', (public.agent_feedback()->>'ask_first')||' '||(public.agent_feedback()->>'record'));
+  -- from the review: order, side effects, accepted tasks
+  insert into public.tasks(id,title,priority,due_date) values ('00000000-0000-4000-8000-0000000000bb','B',2,'2030-03-01');
+  t := '00000000-0000-4000-8000-0000000000bb';
+  ids := array[(public.agent_act('t','to the 3rd','w','{"due_date":"2030-03-03"}',t)#>>'{row,id}')::uuid,
+               (public.agent_act('t','to the 5th','w','{"due_date":"2030-03-05"}',t)#>>'{row,id}')::uuid];
+  begin perform public.agent_decide(ids[1],'undo'); exception when others then insert into r(step,got) values('older undo first is refused',sqlerrm); end;
+  perform public.agent_decide(ids[2],'undo'); perform public.agent_decide(ids[1],'undo');
+  insert into r(step,got) select 'newest first gets back to 2030-03-01', due_date::text from public.tasks where id=t;
+
+  insert into public.tasks(id,title,priority,due_date,sort_order) values ('00000000-0000-4000-8000-0000000000cc','C',2,'2030-03-01',7);
+  t := '00000000-0000-4000-8000-0000000000cc';
+  j := public.agent_act('t','P','w','{"priority":1}',t); perform public.agent_decide((j#>>'{row,id}')::uuid,'undo');
+  insert into r(step,got) select 'undo gives back his order: 2 7', priority||' '||sort_order from public.tasks where id=t;
+  perform public.set_next_task(t);
+  j := public.agent_act('t','D','w','{"status":"done"}',t); perform public.agent_decide((j#>>'{row,id}')::uuid,'undo');
+  insert into r(step,got) select 'undo gives back next: open true null', status||' '||is_next||' '||coalesce(completed_at::text,'null') from public.tasks where id=t;
+  update public.tasks set status='done' where id=t; update public.tasks set completed_at='2026-12-05 10:00+00' where id=t;
+  j := public.agent_act('t','R','w','{"status":"open"}',t); perform public.agent_decide((j#>>'{row,id}')::uuid,'undo');
+  insert into r(step,got) select 'undo gives back when it was done: done 2026-12-05', status||' '||completed_at::date from public.tasks where id=t;
+
+  j := public.agent_act('t','New','w','{"title":"N2"}'); j := public.agent_decide((j#>>'{row,id}')::uuid,'accept');
+  update public.tasks set status='done' where id=(j#>>'{row,task_id}')::uuid;
+  j := public.agent_decide((j#>>'{row,id}')::uuid,'undo');
+  insert into r(step,got) select 'undo add leaves a finished task: done ["status"]', status||' '||(j->>'kept_his_change') from public.tasks where id=(j#>>'{row,task_id}')::uuid;
+  begin perform public.set_next_task(gen_random_uuid()); exception when others then insert into r(step,got) values('next on a missing card is refused',sqlerrm); end;
 end $$;
 reset role;
-do $$ declare x text; begin select string_agg(step||' => '||coalesce(got,'NULL'), E'\n' order by n) into x from r; raise exception E'RESULTS\n%', x; end $$;
+do $$ declare x text; begin select string_agg(step||' => '||coalesce(got,'NULL'), E'\n' order by n desc) into x from r; raise exception E'RESULTS\n%', x; end $$;
 rollback;

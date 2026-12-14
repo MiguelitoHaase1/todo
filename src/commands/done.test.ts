@@ -22,7 +22,7 @@ describe("parseDoneArgs", () => {
 
 describe("mergeNote", () => {
   it("first note becomes the notes, trimmed", () => {
-    assert.equal(mergeNote(null, "  done with Aino "), "done with Aino");
+    assert.equal(mergeNote(null, "  done with Jansen "), "done with Jansen");
   });
   it("appends after a blank line", () => {
     assert.equal(mergeNote("one", "two"), "one\n\ntwo");

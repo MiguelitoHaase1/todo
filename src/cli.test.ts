@@ -81,8 +81,9 @@ describe("td CLI", () => {
 
   it("add: completes in under 5 seconds", () => {
     const start = Date.now();
-    td('add "Latency test" -p 4');
+    const out = td('add "Latency test" -p 4');
     const elapsed = Date.now() - start;
+    td(`done ${out.split(" ")[1].replace(":", "")}`); // this is Michael's live list: leave nothing behind
     assert.ok(elapsed < 5000, `td add took ${elapsed}ms (limit: 5000ms)`);
   });
 });

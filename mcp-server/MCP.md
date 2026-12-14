@@ -236,7 +236,7 @@ Change a task on your own initiative. It happens at once and lands in the inbox 
 | Arg | Type | Notes |
 |---|---|---|
 | `id` | string | Leave it out to suggest a new task. |
-| `say` | string, up to 200 chars | Required. What he reads: "Moved the Aino call to Thursday". |
+| `say` | string, up to 200 chars | Required. What he reads: "Moved the Jansen call to Thursday". |
 | `why` | string, up to 600 chars | Required. |
 | `title`, `description`, `priority`, `due_date`, `status` | | Only the fields you change. |
 | `links` | `[{ label, url }]`, up to 6 | |
@@ -253,7 +253,8 @@ Put your work on a card, with links. `say`, `id`, `links`, `agent`, and `ready: 
 opened. Until then the card says the agent is working.
 
 #### `td_takeback`
-Undo an action or reject a suggestion when he says so. `action_id` from `td_inbox`, and `reason` in
+Undo an action or reject a suggestion when he says so. If a newer change to the same field sits on
+top, undo that one first. `action_id` from `td_inbox`, and `reason` in
 his words. Only he accepts, on the board.
 
 ## Rules for an agent using it
@@ -274,3 +275,7 @@ his words. Only he accepts, on the board.
 
 Code: `~/AI/Products/todolist/mcp-server/` (GitHub `MiguelitoHaase1/todo`). Tools are in
 `src/tools/`, one file each. Deployed on Vercel with `npx vercel deploy --prod --yes`.
+
+Run `npm run typecheck` in this folder right before a deploy, in the product folder and not in a
+worktree. It copies the shared code into `src/_shared/`, which git ignores. Without it the deploy
+fails, or goes out with old code (both happened on 2026-12-14).
