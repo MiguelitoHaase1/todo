@@ -1,9 +1,10 @@
 /**
- * Module-level McpServer instance with all tools registered.
+ * Builds an McpServer with all tools registered. One for each request.
  *
- * Constructed once per cold start. Tool registration is idempotent and runs
- * inline at module load — no async setup, no I/O. Read-only tools are
- * registered before mutations so they appear first in tools/list responses.
+ * An McpServer holds one connection at a time. While they all shared one, two
+ * requests at the same moment meant a 500 for the second ("Already connected to
+ * a transport"), which is what two iPhone widgets loading together do.
+ * Read-only tools are registered before mutations so they come first in tools/list.
  */
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -23,28 +24,32 @@ import { registerMorningContextTool } from "./tools/morning-context.js";
 import { registerPlanTomorrowContextTool } from "./tools/plan-tomorrow-context.js";
 import { registerAgentTools } from "./tools/agent.js";
 
-export const server = new McpServer({
-  name: "todolist-mcp-server",
-  version: "0.1.0",
-});
+export function buildServer(): McpServer {
+  const server = new McpServer({
+    name: "todolist-mcp-server",
+    version: "0.1.0",
+  });
 
-// Read-only tools
-registerListTool(server);
-registerTopTool(server);
-registerSessionsTool(server);
-registerShowTool(server);
-registerTriageListTool(server);
-registerMorningContextTool(server);
-registerPlanTomorrowContextTool(server);
+  // Read-only tools
+  registerListTool(server);
+  registerTopTool(server);
+  registerSessionsTool(server);
+  registerShowTool(server);
+  registerTriageListTool(server);
+  registerMorningContextTool(server);
+  registerPlanTomorrowContextTool(server);
 
-// Mutations
-registerAddTool(server);
-registerDoneTool(server);
-registerDropTool(server);
-registerEditTool(server);
-registerLinkTool(server);
-registerUnlinkTool(server);
-registerTriageExecuteTool(server);
+  // Mutations
+  registerAddTool(server);
+  registerDoneTool(server);
+  registerDropTool(server);
+  registerEditTool(server);
+  registerLinkTool(server);
+  registerUnlinkTool(server);
+  registerTriageExecuteTool(server);
 
-// Acting on the board for Michael, with undo
-registerAgentTools(server);
+  // Acting on the board for Michael, with undo
+  registerAgentTools(server);
+
+  return server;
+}

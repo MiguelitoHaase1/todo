@@ -6,13 +6,13 @@
  * Protected Resource Metadata so clients (claude.ai, Claude Code) can
  * discover the OAuth flow.
  *
- * Stateless mode: each request gets a fresh transport, no session reuse.
+ * Stateless mode: each request gets its own server and transport, no session reuse.
  */
 
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { server } from "../src/server.js";
+import { buildServer } from "../src/server.js";
 import { validateAccessToken, UnauthorizedError } from "../src/auth/middleware.js";
 import { getProtectedResourceMetadataUrl, getMcpResourceUrl } from "../src/config.js";
 
@@ -64,7 +64,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   });
 
   try {
-    await server.connect(transport);
+    await buildServer().connect(transport);
     await transport.handleRequest(
       req as unknown as IncomingMessage,
       res as unknown as ServerResponse,
