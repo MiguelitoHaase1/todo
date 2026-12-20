@@ -147,7 +147,8 @@ Returns `{ today, tomorrow, today_recap, tomorrow_tasks, backlog, escalations, b
 #### `sessions_status`
 
 What every Claude session on the mini is doing, for the iPhone sessions widget. No arguments. The mini reports every
-minute. `restart` is the last "restart all" and how it went.
+minute. `agents` is how many sub-agents a session runs right now, always there, 0 when none. `state` ignores them, so a
+session that waits for its sub-agents says idle with `agents` above 0. `restart` is the last "restart all" and how it went.
 
 ### Write
 

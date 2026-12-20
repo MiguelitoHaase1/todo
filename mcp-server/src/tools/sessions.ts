@@ -19,7 +19,7 @@ interface StatusRow {
   data: {
     logged_in: boolean;
     router_up: boolean;
-    sessions: { name: string; url: string; state: string; since: number; until?: number; context?: number }[];
+    sessions: { name: string; url: string; state: string; since: number; until?: number; context?: number; agents: number }[];
   };
 }
 
@@ -61,7 +61,8 @@ export function registerSessionsTool(server: McpServer): void {
         `States: stuck (waits for an OK on the mini), limit (Claude's usage ran out; \`until\` says when it is back), ` +
         `asks (its last message asks him something), working, idle, off (starts by itself when he writes in the channel).\n\n` +
         `The mini reports every minute. An \`updated_at\` older than 5 minutes means the mini is not reporting.\n\n` +
-        `Returns: { updated_at, logged_in, router_up, sessions: [{ name, url, state, since, until?, context? }], restart }. \`context\` is how full the context window is, in percent. ` +
+        `Returns: { updated_at, logged_in, router_up, sessions: [{ name, url, state, since, until?, context?, agents }], restart }. \`context\` is how full the context window is, in percent. ` +
+        `\`agents\` is how many sub-agents the session runs right now, 0 when none. It doesn't change \`state\`: a session that waits for its sub-agents says idle with \`agents\` above 0. ` +
         `\`restart\` is the last "restart all": { state: asked | running | done | not_done, at, restarted, busy, failed, router, why }, or null. Times in both are Unix seconds.`,
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
