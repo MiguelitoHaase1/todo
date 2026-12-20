@@ -144,6 +144,11 @@ tomorrow's tasks, the top of the backlog, escalations and batches. Data only.
 
 Returns `{ today, tomorrow, today_recap, tomorrow_tasks, backlog, escalations, batches }`.
 
+#### `sessions_status`
+
+What every Claude session on the mini is doing, for the iPhone sessions widget. No arguments. The mini reports every
+minute. `restart` is the last "restart all" and how it went.
+
 ### Write
 
 #### `td_add`
@@ -220,6 +225,12 @@ Apply a triage reply to the triage list.
 numbers against that fresh list. Numbers from an older list can hit the wrong task.
 
 Returns `{ summary, actions, items_count }`.
+
+#### `sessions_restart_all`
+
+The widget's Restart all button. No arguments. It restarts every Claude session on the mini that isn't working, the
+Discord router last, at most once every 10 minutes. It only leaves a row in `session_commands`;
+`Products/sessions-app/agent/restart.py` on the mini does the work. Only when Michael asks for it himself.
 
 ### Acting on your own
 
