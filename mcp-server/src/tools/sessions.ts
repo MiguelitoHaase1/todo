@@ -86,7 +86,9 @@ export function registerSessionsTool(server: McpServer): void {
         `Runs at most once every 10 minutes. The mini starts within 30 seconds and posts the result in #pa.\n\n` +
         `Returns: { accepted, why? }. See how it went in \`restart\` of sessions_status.`,
       inputSchema: {},
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+      // Not marked destructive, on purpose: for that mark the iPhone asks by itself, and slowly. The widget has its own
+      // Confirm, which shows at once (Michael, 2026-12-20). Busy sessions are never touched, and it runs once in 10 minutes.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async () => {
       const last = await lastRestart();
