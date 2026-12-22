@@ -93,7 +93,7 @@ export function withTasks(plan: BrewPlan, open: OpenTask[]): BrewSlot[] {
   }));
 }
 
-/** How often he said yes, in all and by part of the day. */
+/** How often he finished a suggestion (yes) or swapped it (no), in all and by part of the day. */
 export function score(answers: Answer[]) {
   const part = (start: string | null) => (!start ? "no time" : start < "12:00" ? "morning" : start < "17:00" ? "afternoon" : "evening");
   const out: Record<string, { yes: number; no: number }> = { all: { yes: 0, no: 0 } };
