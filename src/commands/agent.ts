@@ -3,10 +3,11 @@
  * Michael sees every one of these in the board's inbox and can undo it there.
  */
 
+import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { act, inbox, logWork, takeBack, toChanges, type WorkLink } from "../agent.ts";
 import { mergeNote } from "../format.ts";
-import { resolveTaskOrThrow } from "../supabase.ts";
+import { resolveTaskOrThrow, sbUpdate } from "../supabase.ts";
 
 export const AGENT_USAGE = `  td act <id> --say "…" --why "…" [--due DATE] [-p 0-4] [--status done|dropped|open] [--title …] [-d …] [--append …]
                                                  Change a task yourself. Shows in his inbox with Undo.
@@ -14,6 +15,7 @@ export const AGENT_USAGE = `  td act <id> --say "…" --why "…" [--due DATE] [
   td suggest [<id>] --say "…" --why "…" [same]   Ask first. Without an id it suggests a new task
   td work [<id>] --say "…" [--link "Label=URL"] [--ready]
                                                  Show work in progress, or ready, on a card
+                                                 --listen script.txt (also on act): what he hears on the card
   td takeback <action-id> [--why "…"]            Undo or reject an action, when he says so
   td inbox                                       His inbox, and what he has said no to`;
 
@@ -58,6 +60,7 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
       append: { type: "string" },
       link: { type: "string", multiple: true, default: [] },
       ready: { type: "boolean", default: false },
+      listen: { type: "string" },
       json: { type: "boolean", default: false },
     },
   });
@@ -71,7 +74,17 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
   }
   if (!v.say) throw new Error(`--say is missing: one line on what you did.\n${AGENT_USAGE}`);
   const links = v.link.map(parseLink);
-  if (command === "work") return print(await logWork({ agent: v.agent, title: v.say, task: id, links, ready: v.ready }));
+  const listen = v.listen ? readFileSync(v.listen, "utf8").trim() : null;
+  if (listen !== null && (!listen || listen.length > 8000)) throw new Error("--listen: the script is empty or over 8,000 characters.");
+  // The job on the Mac mini (bin/card-audio.mjs) turns it into audio within a few minutes.
+  const withListen = async <T,>(result: T, actionId: string): Promise<T> => {
+    if (listen) await sbUpdate("agent_actions", `id=eq.${actionId}`, { listen_script: listen });
+    return result;
+  };
+  if (command === "work") {
+    const row = await logWork({ agent: v.agent, title: v.say, task: id, links, ready: v.ready });
+    return print(await withListen(row, row.id));
+  }
   if (command === "act" && !id) throw new Error("td act needs a task id. For a new task use td suggest.");
   if (!v.why) throw new Error("--why is missing: one line on the reason. It is what Michael reads.");
   if (v.append !== undefined) {
@@ -82,5 +95,6 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
     if (!v.append.trim()) throw new Error("--append is empty.");
     v.description = mergeNote((await resolveTaskOrThrow(id)).description, v.append) ?? undefined;
   }
-  print(await act({ agent: v.agent, title: v.say, why: v.why, changes: parseChanges(v), task: id, links, suggest: command === "suggest" }));
+  const result = await act({ agent: v.agent, title: v.say, why: v.why, changes: parseChanges(v), task: id, links, suggest: command === "suggest" });
+  print(await withListen(result, result.row.id));
 }
