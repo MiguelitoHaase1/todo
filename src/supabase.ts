@@ -363,3 +363,14 @@ export async function resolveTaskOrThrow(idPrefix: string): Promise<Task> {
 
   return matches[0];
 }
+
+/** Insert, or update the row that has the same key. Columns left out keep their value. */
+export async function sbUpsert(table: string, conflict: string, data: Record<string, unknown>): Promise<void> {
+  const { url, key } = requireEnv();
+  const res = await fetch(`${url}/rest/v1/${table}?on_conflict=${conflict}`, {
+    method: "POST",
+    headers: { ...headers(key), Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw await sanitizedError("POST", table, res);
+}

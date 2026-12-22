@@ -19,6 +19,7 @@ import { cmdTriage } from "./commands/triage.ts";
 import { cmdGroom } from "./commands/groom.ts";
 import { cmdLink } from "./commands/link.ts";
 import { cmdUnlink } from "./commands/unlink.ts";
+import { BREW_USAGE, cmdBrew } from "./commands/brew.ts";
 import { AGENT_USAGE, cmdAgent } from "./commands/agent.ts";
 
 const USAGE = `td — headless brain task CLI
@@ -38,6 +39,7 @@ Commands:
 
 For agents:
 ${AGENT_USAGE}
+${BREW_USAGE}
 
 Flags:
   --json    Machine-readable JSON output
@@ -91,6 +93,9 @@ async function main() {
     case "takeback":
     case "inbox":
       await cmdAgent(command, rest);
+      break;
+    case "brew":
+      await cmdBrew(rest);
       break;
     default:
       console.error(`Unknown command: ${command}\n`);
