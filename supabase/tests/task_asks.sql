@@ -18,6 +18,11 @@ set local request.jwt.claims='{"sub":"00000000-0000-4000-8000-000000000001","rol
 select pg_temp.try('he sends: through', $q$select public.ask_pa('00000000-0000-4000-8000-0000000000f1','00000000-0000-4000-8000-0000000000aa',' Find the number ')$q$);
 select pg_temp.try('twice: through, still one row', $q$select public.ask_pa('00000000-0000-4000-8000-0000000000f1','00000000-0000-4000-8000-0000000000aa','Find the number')$q$);
 insert into r(step,got) select 'one row, his words first, title on one line', count(*)||' '||min(message) from public.task_asks;
+-- Continue in #todo (34eaae94): the button names the channel, the router is skipped
+select pg_temp.try('he pins a channel: through', $q$select public.ask_pa('00000000-0000-4000-8000-0000000000e1','00000000-0000-4000-8000-0000000000aa','Continue','#todo')$q$);
+insert into r(step,got) select 'the pin is kept: todo', coalesce(channel,'NULL') from public.task_asks where id='00000000-0000-4000-8000-0000000000e1';
+insert into r(step,got) select 'no pin, no channel: NULL', coalesce(channel,'NULL') from public.task_asks where id='00000000-0000-4000-8000-0000000000f1';
+select pg_temp.try('a channel that is not a name: refused', $q$select public.ask_pa('00000000-0000-4000-8000-0000000000e2','00000000-0000-4000-8000-0000000000aa','x','pa; drop')$q$);
 select pg_temp.try('empty: refused', $q$select public.ask_pa('00000000-0000-4000-8000-0000000000f2','00000000-0000-4000-8000-0000000000aa','  ')$q$);
 select pg_temp.try('no such card: refused', $q$select public.ask_pa('00000000-0000-4000-8000-0000000000f3','00000000-0000-4000-8000-0000000000ab','x')$q$);
 select pg_temp.try('he writes the table directly: refused', $q$insert into public.task_asks(id,task_id,words,message) values (gen_random_uuid(),'00000000-0000-4000-8000-0000000000aa','x','x')$q$);
