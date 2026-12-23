@@ -272,6 +272,15 @@ Undo an action or reject a suggestion when he says so. If a newer change to the 
 top, undo that one first. `action_id` from `td_inbox`, and `reason` in
 his words. Only he accepts, on the board.
 
+#### `td_lesson`
+Save a rule he stated himself ("always", "never"): `lesson` in one sentence, `evidence` in his own words. Every
+agent gets it from then on. He can drop it on the Agenda, and a dropped one can't be saved again.
+
+#### What agents are handed: `learned`
+`td_show` and the first `td_work` return `learned`: the lessons that stand, and up to eight of his answers from the
+last 90 days ("not quite: too long", with his words), this card's first. The database function is `agent_learned`.
+His taps are "Used it" (`agent_good`) and "Not quite" (`agent_not_quite`), and only his own sign-in can make them.
+
 ### Do it now, from a card
 
 He can type a prompt inside a card. `ask_pa()` stores it in `task_asks`, and only his own sign-in gets past it: the

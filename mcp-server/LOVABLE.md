@@ -77,6 +77,7 @@ more times.
 | `td_act` | `say`, `why` (required), `id`, plus the fields to change | A change I didn't ask for. It lands in the board's inbox with Undo. Without `id` it suggests a new task |
 | `td_work` | `say`, `id`, `links`, `ready` | Shows your work on a card, with links |
 | `td_takeback` | `action_id`, `reason` | Undoes or rejects an action when I say so |
+| `td_lesson` | `lesson`, `evidence` | Saves a rule I stated myself, for every agent. Never your own conclusion |
 
 `td_inbox` (no arguments) shows what agents did and what I said no to. Read it before `td_act`.
 
