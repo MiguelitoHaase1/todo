@@ -1,7 +1,7 @@
 /** Agents on the board (84430bc4): the parts that run outside the database. */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { checkLinks } from "./agent.ts";
+import { checkLinks, toStrand } from "./agent.ts";
 import { parseChanges, parseLink } from "./commands/agent.ts";
 
 describe("links on agent work", () => {
@@ -25,5 +25,19 @@ describe("changes from flags", () => {
     assert.deepEqual(parseChanges({}), {});
     assert.throws(() => parseChanges({ due: "friday" }), /Invalid date/);
     assert.throws(() => parseChanges({ priority: "5" }), /Invalid priority/);
+  });
+});
+
+describe("threads on a card (9ef54b09)", () => {
+  it("passes on the thread, where it grew from, and what only he can do", () => {
+    assert.deepEqual(toStrand({ thread: " Prices ", from: "Plan", needs: "Pick one" }), { p_thread: "Prices", p_from: "Plan", p_needs: "Pick one" });
+  });
+  it("is nothing when nothing was said, so the database picks the thread", () => {
+    assert.equal(toStrand({}), null);
+    assert.equal(toStrand({ thread: "  " }), null);
+  });
+  it("refuses a name that doesn't fit on the card, and a need that is a whole mail", () => {
+    assert.throws(() => toStrand({ thread: "x".repeat(41) }), /40/);
+    assert.throws(() => toStrand({ needs: "x".repeat(301) }), /300/);
   });
 });
