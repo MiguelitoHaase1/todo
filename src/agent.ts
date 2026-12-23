@@ -25,6 +25,16 @@ export interface AgentAction {
   status: "applied" | "pending" | "accepted" | "rejected" | "undone" | "working" | "ready";
   feedback: string | null;
   decided_at: string | null;
+  thread: string | null;
+  thread_from: string | null;
+  needs: string | null;
+}
+
+/** Which strand of the card's yarn a row belongs to (9ef54b09). */
+export interface Strand {
+  thread?: string;
+  from?: string;
+  needs?: string;
 }
 
 export interface ActResult {
@@ -60,6 +70,18 @@ export function toChanges(input: {
   }).filter(([, v]) => v !== undefined));
 }
 
+/** Arguments for agent_thread, or null when nothing was said: then the database picks the thread. */
+export function toStrand({ thread, from, needs }: Strand): { p_thread: string | null; p_from: string | null; p_needs: string | null } | null {
+  const [p_thread, p_from, p_needs] = [thread, from, needs].map((x) => x?.trim() || null) as (string | null)[];
+  if ((p_thread?.length ?? 0) > 40) throw new Error("A thread's name is 40 characters at most, two or three words.");
+  if ((p_needs?.length ?? 0) > 300) throw new Error("needs is 300 characters at most: the one thing he has to do.");
+  return p_thread || p_from || p_needs ? { p_thread, p_from, p_needs } : null;
+}
+
+async function onStrand(row: AgentAction, strand: ReturnType<typeof toStrand>): Promise<AgentAction> {
+  return strand ? sbRpc<AgentAction>("agent_thread", { p_id: row.id, ...strand }) : row;
+}
+
 async function fullId(id?: string): Promise<string | null> {
   return id ? (await resolveTaskOrThrow(id)).id : null;
 }
@@ -72,8 +94,9 @@ export async function act(input: {
   task?: string;
   links?: WorkLink[];
   suggest?: boolean;
-}): Promise<ActResult> {
-  return sbRpc<ActResult>("agent_act", {
+} & Strand): Promise<ActResult> {
+  const strand = toStrand(input); // before the change, so a wrong name changes nothing
+  const result = await sbRpc<ActResult>("agent_act", {
     p_agent: input.agent,
     p_title: input.title,
     p_why: input.why,
@@ -82,6 +105,7 @@ export async function act(input: {
     p_links: checkLinks(input.links),
     p_suggest: input.suggest ?? false,
   });
+  return { ...result, row: await onStrand(result.row, strand) };
 }
 
 export async function logWork(input: {
@@ -90,14 +114,16 @@ export async function logWork(input: {
   task?: string;
   links?: WorkLink[];
   ready?: boolean;
-}): Promise<AgentAction> {
-  return sbRpc<AgentAction>("agent_log_work", {
+} & Strand): Promise<AgentAction> {
+  const strand = toStrand(input);
+  const row = await sbRpc<AgentAction>("agent_log_work", {
     p_agent: input.agent,
     p_title: input.title,
     p_task_id: await fullId(input.task),
     p_links: checkLinks(input.links),
     p_ready: input.ready ?? false,
   });
+  return onStrand(row, strand);
 }
 
 /** Undo or reject on Michael's word. Accepting is his alone, on the board. */
@@ -112,7 +138,7 @@ export async function takeBack(id: string, feedback?: string): Promise<{ row: Ag
 }
 
 // Not the old and new field values: one edited description would fill the agent's context.
-const INBOX_COLUMNS = "id,created_at,agent,kind,action,task_id,title,why,links,status,feedback,decided_at";
+const INBOX_COLUMNS = "id,created_at,agent,kind,action,task_id,title,why,links,status,feedback,decided_at,thread,thread_from,needs";
 
 /** What agents did on one card, newest first, with his answers. */
 export async function cardActions(taskId: string, limit = 10): Promise<AgentAction[]> {

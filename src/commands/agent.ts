@@ -16,6 +16,10 @@ export const AGENT_USAGE = `  td act <id> --say "…" --why "…" [--due DATE] [
   td work [<id>] --say "…" [--link "Label=URL"] [--ready]
                                                  Show work in progress, or ready, on a card
                                                  --listen script.txt (also on act): what he hears on the card
+                                                 On act and work, the card's yarn:
+                                                 --thread "Prices" the topic, two or three words. Same topic, same name
+                                                 --from "The plan" the thread a new one grew out of
+                                                 --needs "Pick one of the three" what only Michael can do next
   td takeback <action-id> [--why "…"]            Undo or reject an action, when he says so
   td inbox                                       His inbox, and what he has said no to`;
 
@@ -61,6 +65,9 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
       link: { type: "string", multiple: true, default: [] },
       ready: { type: "boolean", default: false },
       listen: { type: "string" },
+      thread: { type: "string" },
+      from: { type: "string" },
+      needs: { type: "string" },
       json: { type: "boolean", default: false },
     },
   });
@@ -74,6 +81,7 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
   }
   if (!v.say) throw new Error(`--say is missing: one line on what you did.\n${AGENT_USAGE}`);
   const links = v.link.map(parseLink);
+  const strand = { thread: v.thread, from: v.from, needs: v.needs };
   const listen = v.listen ? readFileSync(v.listen, "utf8").trim() : null;
   if (listen !== null && (!listen || listen.length > 8000)) throw new Error("--listen: the script is empty or over 8,000 characters.");
   // The job on the Mac mini (bin/card-audio.mjs) turns it into audio within a few minutes.
@@ -82,7 +90,7 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
     return result;
   };
   if (command === "work") {
-    const row = await logWork({ agent: v.agent, title: v.say, task: id, links, ready: v.ready });
+    const row = await logWork({ agent: v.agent, title: v.say, task: id, links, ready: v.ready, ...strand });
     return print(await withListen(row, row.id));
   }
   if (command === "act" && !id) throw new Error("td act needs a task id. For a new task use td suggest.");
@@ -95,6 +103,6 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
     if (!v.append.trim()) throw new Error("--append is empty.");
     v.description = mergeNote((await resolveTaskOrThrow(id)).description, v.append) ?? undefined;
   }
-  const result = await act({ agent: v.agent, title: v.say, why: v.why, changes: parseChanges(v), task: id, links, suggest: command === "suggest" });
+  const result = await act({ agent: v.agent, title: v.say, why: v.why, changes: parseChanges(v), task: id, links, suggest: command === "suggest", ...strand });
   print(await withListen(result, result.row.id));
 }
