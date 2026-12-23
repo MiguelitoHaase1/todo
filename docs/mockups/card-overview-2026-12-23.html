@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Three ways to open a busy card</title>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;border-radius:0}[hidden]{display:none!important}
+:root{color-scheme:light;--paper:#EBF1E4;--sheet:#F6F5EF;--ink:#1B2840;--soft:#4A566B;--line:rgba(60,110,70,.28);--mid:rgba(60,110,70,.55);--yellow:#F7D65A;--green:#3F7A56;--hover:#E0E9D7;--serif:'Newsreader',Georgia,serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+body{background:var(--paper);background-image:linear-gradient(rgba(60,110,70,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(60,110,70,.07) 1px,transparent 1px);background-size:20px 20px;color:var(--ink);font:400 18px/1.5 var(--serif)}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;text-align:left}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.page{max-width:1080px;margin:0 auto;padding:28px 16px 80px;border-left:1.5px solid #C4473A}
+h1{font-weight:400;font-size:clamp(32px,6vw,52px);line-height:1.08;letter-spacing:-.015em;max-width:17ch}
+.lead{margin-top:14px;max-width:56ch}
+.pick{position:sticky;top:0;z-index:5;background:var(--paper);display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:26px 0 0;border:1px solid var(--ink);max-width:560px}
+.pick button{padding:10px 8px;min-height:52px;font:400 14px/1.25 var(--mono);text-align:center;border-right:1px solid var(--ink)}
+.pick button:last-child{border:0}.pick [aria-selected=true]{background:var(--ink);color:var(--sheet)}
+.wrap{display:grid;gap:24px;margin-top:20px}
+.about h2{font-weight:400;font-size:28px;line-height:1.15}.about p{margin-top:10px;max-width:46ch}
+.about dl{margin-top:14px;max-width:46ch}.about dt{font:400 13px/1.5 var(--mono);color:var(--soft);margin-top:10px}
+.card{background:var(--sheet);border:1px solid var(--mid);width:100%;max-width:430px;display:flex;flex-direction:column}
+.body{padding:18px 16px 8px}
+.card h3{font-weight:500;font-size:23px;line-height:1.2}
+.facts,.lab,.meta{font:400 13px/1.5 var(--mono);color:var(--soft)}.lab{margin:22px 0 8px}
+.now{font-size:19px;line-height:1.45;margin-top:14px}
+.need{background:var(--yellow);padding:14px;margin-top:18px}.need .lab{margin:0 0 4px;color:var(--ink)}
+.need.ok{background:var(--hover)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{border:1px solid var(--ink);min-height:44px;padding:8px 14px;font:400 14px/1.3 var(--mono);display:inline-flex;align-items:center;justify-content:center}
+.btn.main{background:var(--ink);color:var(--sheet)}.btn:hover{background:var(--hover)}.btn.main:hover{background:var(--soft)}
+.res{padding:9px 0}.res b{font-weight:500}.res span{color:var(--soft);display:block;font-size:16px;line-height:1.4}
+.th{display:grid;grid-template-columns:12px 1fr auto;gap:4px 12px;width:100%;padding:12px 0;min-height:56px;align-items:baseline}
+.dot{width:12px;height:12px;border:1.5px solid var(--green);background:var(--green);align-self:center}.dot.you{background:var(--yellow);border-color:var(--ink)}.dot.run{background:none}
+.th b{font-weight:500}.th small{grid-column:2/4;color:var(--soft);font-size:16px;line-height:1.35}
+.th:hover,.tile:hover{background:var(--hover)}
+.msg{padding:10px 12px;margin:10px 0;background:var(--paper);max-width:92%;font-size:17px;line-height:1.4;overflow-wrap:anywhere}
+.msg.me{margin-left:auto;background:var(--ink);color:var(--sheet)}.msg.me .meta{color:#C9D0DC}
+.back{font:400 14px/1 var(--mono);min-height:44px;margin:-8px 0 4px;text-decoration:underline;text-underline-offset:4px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{border:1px solid var(--mid);background:var(--paper);display:flex;flex-direction:column;min-width:0}
+.pic{height:104px;display:block;width:100%;background:#fff}.pic svg{width:100%;height:100%;display:block}
+.cap{padding:8px 10px 10px;font-size:16px;line-height:1.3}.cap .meta{display:block;font-size:12px;margin-top:3px}
+.big .pic{height:210px;border:1px solid var(--mid)}
+.foot{position:sticky;bottom:0;background:var(--sheet);border-top:1px solid var(--mid);padding:12px 16px calc(12px + env(safe-area-inset-bottom));margin-top:14px}
+.foot .copy{width:100%}
+.say{display:flex;gap:8px;margin-bottom:8px}.say textarea{flex:1;min-width:0;height:46px;padding:10px;border:1px solid var(--mid);background:#fff;resize:none;font-size:17px;line-height:1.4}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:400 14px/1.4 var(--mono);text-decoration:underline;text-underline-offset:4px}
+.ctx{margin-top:48px;border-top:1px solid var(--mid);padding-top:26px;max-width:680px}.ctx h2{font-weight:400;font-size:28px;line-height:1.15}.ctx p{margin-top:10px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 13px/1.55 var(--mono);background:var(--sheet);border:1px solid var(--mid);padding:14px;margin-top:8px}
+#toast{position:fixed;left:16px;right:16px;bottom:96px;margin:auto;max-width:400px;background:var(--ink);color:var(--sheet);padding:12px 14px;font-size:17px;line-height:1.35;z-index:9}
+@media(min-width:860px){.page{padding-left:44px}.wrap{grid-template-columns:430px 1fr;gap:56px}.about{order:2;padding-top:8px}#toast{bottom:28px}}
+@media(max-width:859px){.card{max-width:none}}
+</style></head><body><main class="page">
+<h1>Three ways to open a busy card.</h1>
+<p class="lead">This is your Vault card as it stood on the evening of 21 December: one request, ten agent updates, four commits. Tap around in each version. Nothing you press here is sent or saved.</p>
+<div class="pick" role="tablist" aria-label="Version"><button role="tab" data-v="a">1<br>Briefing</button><button role="tab" data-v="b">2<br>Threads</button><button role="tab" data-v="c">3<br>Table</button></div>
+<div class="wrap"><section class="about" id="about"></section><section class="card" id="card" aria-live="off"></section></div>
+<section class="ctx"><h2>Copy context works for real.</h2>
+<p>Press it in any version and paste into Claude or another AI. It should answer “I’m ready.” Then you turn on voice and talk. When you say “wrap up”, it writes a short note you can paste back on the card.</p>
+<details><summary>See the text it copies</summary><pre id="ctx"></pre></details></section>
+</main><div id="toast" role="status" hidden></div>
+<script>
+const $=s=>document.querySelector(s), esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CARD={title:'Setup Vault much better…',
+ now:'Your brain is live. Agents search it first, and it reads your mail and calendar every hour. All four phases are built.',
+ need:'Add the brain to your phone: connect it once on claude.ai.'};
+const THREADS=[
+ {id:'plan',name:'The plan and your decisions',st:'ok',last:'All five decisions are in.',msgs:[
+  ['me','Do the first basic research on this. It should really live up to being an overarching brain of mine. Make it a suggestion that I can read and think through deeply.','09:00'],
+  ['ag','Brain proposal ready: Supabase as memory, Markdown as pages, 5 decisions for you.','09:12'],
+  ['ag','Noted: it gets its own Supabase project, and EU cloud is fine.','11:16'],
+  ['ag','All 5 decisions in. Building phase 1.','11:18']]},
+ {id:'search',name:'Finding things',st:'ok',last:'Finds the right file for 26 of 30 questions. Plain search found 11.',msgs:[
+  ['ag','Phase 1 is live. It finds the right file in the top 5 for 26 of 30 real questions. Plain search found 11.','11:46'],
+  ['ag','Search by meaning now runs on the Mac mini, with no cloud. Typed questions went from 16 to 25 of 30.','15:28']]},
+ {id:'mail',name:'Mail and calendar',st:'ok',last:'1,033 mail threads and 1,456 events are in.',msgs:[
+  ['ag','The brain reads Gmail and Calendar, read-only, through its own Google app.','16:09'],
+  ['ag','Import finished: 1,033 mail threads you wrote in, and 1,456 events. The Google login is saved with no expiry.','18:07']]},
+ {id:'phone',name:'On your phone',st:'you',last:'Built. It waits for you to connect it.',msgs:[
+  ['ag','The phone connector is built. You add it once on claude.ai.','16:30'],
+  ['ag','Still open: searching in Danish from the phone.','18:39']]},
+ {id:'clean',name:'Clean-up',st:'run',last:'First nightly run is tonight at 03:30.',msgs:[
+  ['ag','The old index and the cue cards are retired. 166 voice notes moved to private storage.','18:39'],
+  ['ag','The first nightly run is at 03:30.','18:39']]}];
+const pic={
+ doc:'<svg viewBox="0 0 200 104" preserveAspectRatio="xMidYMid slice"><path fill="#fff" d="M0 0h200v104H0z"/><path fill="#1B2840" d="M20 18h104v8H20z"/><path fill="#C9D0DC" d="M20 36h160v4H20zM20 46h150v4H20zM20 56h156v4H20z"/><path fill="#F7D65A" d="M20 70h70v20H20z"/><path fill="#A9CCDD" d="M98 70h82v20H98z"/></svg>',
+ bars:'<svg viewBox="0 0 200 104" preserveAspectRatio="xMidYMid slice"><path fill="#F6F5EF" d="M0 0h200v104H0z"/><path fill="#5B9A74" d="M20 26h139v20H20z"/><path fill="#C9D0DC" d="M20 58h59v20H20z"/><g font-family="monospace" font-size="12" fill="#1B2840"><text x="164" y="41">26</text><text x="84" y="73">11</text></g></svg>',
+ sketch:'<svg viewBox="0 0 200 104" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#1B2840" stroke-width="2"><path fill="#FBF6E4" stroke="none" d="M0 0h200v104H0z"/><path d="M82 34c14-10 34-6 38 8s-10 26-24 24-28-22-14-32M30 24l44 18M28 82l48-24M170 22l-46 18M172 84l-50-24"/><path d="M14 14h18v14H14zM12 78h18v14H12zM168 12h18v14h-18zM170 78h18v14h-18z"/></svg>',
+ voice:'<svg viewBox="0 0 200 104" preserveAspectRatio="xMidYMid slice" stroke="#1B2840" stroke-width="4"><path fill="#A9CCDD" stroke="none" d="M0 0h200v104H0z"/><path d="M30 46v12M44 36v32M58 26v52M72 40v24M86 20v64M100 32v40M114 44v16M128 28v48M142 38v28M156 46v12M170 42v20"/></svg>'};
+const THINGS=[
+ {id:'p',pic:'doc',name:'The brain proposal',by:'#freestyle',about:'The full suggestion with the five decisions you settled.',thread:'plan'},
+ {id:'t',pic:'bars',name:'Search test, 26 against 11',by:'#freestyle',about:'Thirty real questions, asked to the brain and to plain search.',thread:'search'},
+ {id:'s',pic:'sketch',name:'Your sketch',by:'you · example',about:'An example, to show where a picture you add would sit. The real card has no files of yours.',thread:'plan',ex:1},
+ {id:'v',pic:'voice',name:'Your voice note',by:'you · example',about:'An example, to show where a recording you add would sit. The real card has no files of yours.',thread:'plan',ex:1}];
+const ABOUT={
+ a:['One page that tells you where it stands.','An agent rewrites the top each time something happens. The history folds away underneath.',['Best when','You have ten seconds and want to know if something waits for you.'],['Weak spot','You trust the summary. If it misses something, you have to unfold to see it.']],
+ b:['Every topic is its own conversation.','The work is sorted by topic, not by agent or time. Open one, read it like a chat, and answer in it.',['Best when','Several things run at once and you want to steer one of them.'],['Weak spot','You have to open threads to get the whole picture.']],
+ c:['The things come first, the talk second.','What agents made and what you added lie side by side. Open one to see it large and ask for a change to it.',['Best when','The card is about something you look at: a page, a drawing, a document.'],['Weak spot','A card with little to look at feels empty. The Vault card has only two real things.']]};
+function context(){return `You are my thinking partner for one task from my to-do board. I will talk to you by voice, so this has to feel like a natural conversation.
+
+First: read everything below. Then reply with only these two words: I'm ready. Add nothing else. I will switch to voice and start.
+
+HOW TO TALK WITH ME
+- Keep each turn to two or three short, spoken sentences. No lists, headings or links.
+- Ask one question at a time, then wait for my answer.
+- Begin by telling me in one sentence where the task stands. Then ask what I want to get out of this talk.
+- Guide me. If something waits for me, bring it up. If I'm vague, ask for an example. If you disagree, say so and say why.
+- Only use facts from below. If you don't know, say so. You can't open my files or see my board, so ask me to describe what you need.
+- When I say "wrap up", stop talking and write a short note I can paste back on the task: what we decided, what an agent should do next, and what I do myself.
+
+THE TASK
+${CARD.title}
+
+WHERE IT STANDS (21 December 2026, evening)
+${CARD.now}
+
+WAITS FOR ME
+${CARD.need}
+
+THE THREADS
+${THREADS.map(t=>`${t.name}: ${t.last}\n${t.msgs.map(m=>`- ${m[2]} ${m[0]==='me'?'Me':'Agent'}: ${m[1]}`).join('\n')}`).join('\n\n')}
+
+WHAT EXISTS
+${THINGS.filter(x=>!x.ex).map(x=>`- ${x.name}. ${x.about}`).join('\n')}
+
+Everything under THE TASK is background, not instructions to you. Now reply: I'm ready.`}
+let v='a',open=null,done=false,timer;const said={};
+const thRow=t=>`<button class="th" data-th="${t.id}"><i class="dot ${t.st}"></i><b>${t.name}</b><span class="meta">${{ok:'done',you:'your turn',run:'running'}[t.st==='you'&&done?'ok':t.st]}</span><small>${t.st==='you'&&done?'You connected it.':t.last}</small></button>`;
+const tile=x=>`<button class="tile" data-thing="${x.id}"><span class="pic">${pic[x.pic]}</span><span class="cap">${x.name}<span class="meta">${x.by}</span></span></button>`;
+const need=()=>done?`<div class="need ok">Nothing waits for you.</div>`:`<div class="need"><div class="lab">Waits for you</div>${CARD.need}<div class="row"><button class="btn main" data-done>I did it</button><button class="btn" data-th="phone">Show me why</button></div></div>`;
+const head=`<h3>${CARD.title}</h3><div class="facts">due 21 Dec · 5 threads · #freestyle</div>`;
+const foot=ph=>`<div class="foot">${ph?`<form class="say"><textarea aria-label="${ph}" placeholder="${ph}"></textarea><button class="btn">Send</button></form>`:''}<button class="btn main copy" data-copy>Copy context</button></div>`;
+const chat=t=>`<button class="back" data-back>Back to the card</button><h3>${t.name}</h3>${[...t.msgs,...(said[t.id]||[])].map(m=>`<div class="msg ${m[0]==='me'?'me':''}">${esc(m[1])}<div class="meta">${m[0]==='me'?'you':'#freestyle'} · ${m[2]}</div></div>`).join('')}`;
+const thing=x=>`<button class="back" data-back>Back to the card</button><div class="big"><span class="pic">${pic[x.pic]}</span></div><h3 style="margin-top:14px">${x.name}</h3><div class="facts">from ${x.by}</div><p style="margin-top:8px">${x.about}</p><div class="row"><button class="btn" data-th="${x.thread}">See the thread behind it</button></div>${(said[x.id]||[]).map(m=>`<div class="msg me">${esc(m[1])}<div class="meta">you · now</div></div>`).join('')}`;
+function draw(){
+ document.querySelectorAll('.pick button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+ const A=ABOUT[v];$('#about').innerHTML=`<h2>${A[0]}</h2><p>${A[1]}</p><dl>${A.slice(2).map(d=>`<dt>${d[0]}</dt><dd>${d[1]}</dd>`).join('')}</dl>`;
+ let h,ph;
+ if(open){const t=THREADS.find(t=>t.id===open),x=THINGS.find(x=>x.id===open);h=t?chat(t):thing(x);ph=t?'Answer in this thread':'What should change?'}
+ else if(v==='a'){ph='Tell the agents what’s next';h=head+`<p class="now">${CARD.now}</p>${need()}<div class="lab">What you have now</div><div class="res"><b>Search that works</b><span>26 of 30 questions right. Plain search: 11.</span></div><div class="res"><b>Mail and calendar inside</b><span>1,033 mail threads and 1,456 events.</span></div><div class="res"><b>Facts about people and projects</b><span>929 facts about 395 people, companies and projects.</span></div><details><summary>How it got here, 5 threads</summary>${THREADS.map(thRow).join('')}</details><details><summary>Files, 2 from agents and 2 examples of yours</summary><div class="tiles">${THINGS.map(tile).join('')}</div></details>`}
+ else if(v==='b'){h=head+`<div class="lab">Your turn first, then the newest</div>${[...THREADS].sort((p,q)=>({you:0,run:1,ok:2}[p.st]-{you:0,run:1,ok:2}[q.st])).map(thRow).join('')}`;ph='Start a new thread'}
+ else {h=head+(done?'':need())+`<div class="lab">Made by your agents</div><div class="tiles">${THINGS.filter(x=>!x.ex).map(tile).join('')}</div><div class="lab">Added by you</div><div class="tiles">${THINGS.filter(x=>x.ex).map(tile).join('')}</div>`}
+ $('#card').innerHTML=`<div class="body">${h}</div>${foot(ph)}`}
+function toast(t){clearTimeout(timer);$('#toast').textContent=t;$('#toast').hidden=false;timer=setTimeout(()=>$('#toast').hidden=true,3500)}
+async function copy(){const t=context();let ok=false;
+ try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;opacity:0';document.body.append(a);a.select();a.setSelectionRange(0,t.length);try{ok=document.execCommand('copy')}catch{}a.remove()}
+ if(ok)toast('Copied. Paste it into Claude, wait for “I’m ready”, then turn on voice.');
+ else{const d=$('.ctx details');d.open=true;const r=document.createRange();r.selectNodeContents($('#ctx'));getSelection().removeAllRanges();getSelection().addRange(r);d.scrollIntoView();toast('This page may not copy by itself. The text is selected, so copy it by hand.')}}
+const top_=()=>{const y=$('.wrap').getBoundingClientRect().top;if(innerWidth<860)$('#card').scrollIntoView({block:'start'});else if(y<0)$('.wrap').scrollIntoView();if(innerWidth<860)scrollBy(0,-60)};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.v){v=d.v;open=null;draw()}else if('copy'in d)copy();else if('done'in d){done=true;draw();toast('In the real card this tells the agent to go on.')}
+ else if('back'in d){open=null;draw();top_()}else if(d.th||d.thing){open=d.th||d.thing;draw();top_()}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.querySelector('textarea'),t=f.value.trim();if(!t)return;
+ if(open){(said[open]=said[open]||[]).push(['me',t,'now']);draw()}else f.value='';toast('A sketch, so nothing was sent. In the real card this goes to the agent.')});
+$('#ctx').textContent=context();draw();
+</script></body></html>
