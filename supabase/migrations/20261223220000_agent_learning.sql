@@ -73,15 +73,15 @@ as $$
         select a.title, a.agent, a.feedback,
                coalesce(a.task_id = p_task_id, false) as here,
                coalesce(a.agent = p_agent, false) as same,
-               coalesce(a.not_quite_at, a.decided_at, a.good_at, a.created_at) as said_at,
+               coalesce(greatest(a.not_quite_at, a.decided_at), a.good_at, a.created_at) as said_at,
                case when a.status = 'undone' then 'undid it'
                     when a.status = 'rejected' then 'no'
                     when a.not_quite_at is not null then 'not quite' || coalesce(': ' || a.not_quite, '')
                     when a.good_at is not null then 'used it'
-                    when a.status = 'accepted' then 'yes' end as he_said
+                    when a.status = 'accepted' then 'yes' else 'a comment' end as he_said
         from public.agent_actions a
         where (a.not_quite_at is not null or a.status in ('undone', 'rejected') or a.feedback is not null)
-          and coalesce(a.not_quite_at, a.decided_at, a.good_at, a.created_at) > now() - interval '90 days'
+          and coalesce(greatest(a.not_quite_at, a.decided_at), a.good_at, a.created_at) > now() - interval '90 days'
         order by here desc, same desc, said_at desc limit 8) x));
 $$;
 
@@ -107,10 +107,10 @@ as $$
     'noes', (
       select coalesce(jsonb_agg(to_jsonb(z) order by z.decided_at desc), '[]') from (
         select action, title, why, case when status in ('undone', 'rejected') then status else 'not quite' end as status,
-               not_quite as reason, feedback, changes, coalesce(decided_at, not_quite_at) as decided_at
+               not_quite as reason, feedback, changes, greatest(decided_at, not_quite_at) as decided_at
         from public.agent_actions
         where (status in ('undone', 'rejected') or not_quite_at is not null) and (p_action is null or action = p_action)
-        order by coalesce(decided_at, not_quite_at) desc limit least(greatest(p_limit, 1), 50)) z));
+        order by greatest(decided_at, not_quite_at) desc limit least(greatest(p_limit, 1), 50)) z));
 $$;
 
 notify pgrst, 'reload schema';
