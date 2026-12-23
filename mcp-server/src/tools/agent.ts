@@ -1,12 +1,12 @@
 /**
  * Agents on the board: act first, Michael undoes (hypothesis 84430bc4).
- * td_act, td_work, td_takeback, td_lesson, td_inbox. The rules live in the database
+ * td_act, td_work, td_offer, td_takeback, td_lesson, td_inbox. The rules live in the database
  * functions, see supabase/migrations/20261214140000_agent_actions.sql.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { act, addLesson, inbox, logWork, takeBack, toChanges } from "../_shared/agent.js";
+import { JOBS, act, addLesson, inbox, logWork, offer, takeBack, toChanges } from "../_shared/agent.js";
 import { IsoDateSchema, PrioritySchema, TaskIdSchema } from "../schemas.js";
 import { toolResult } from "../util/result.js";
 
@@ -92,6 +92,27 @@ export function registerAgentTools(server: McpServer): void {
       annotations,
     },
     async (a) => toolResult(await logWork({ agent: a.agent, title: a.say, task: a.id, links: a.links, ready: a.ready, thread: a.thread, from: a.from, needs: a.needs })),
+  );
+
+  server.registerTool(
+    "td_offer",
+    {
+      title: "Offer work Michael didn't ask for",
+      description:
+        "Use this before you prepare something on a card on your own initiative. `outcome` is 'go ahead' when he has said yes to this kind of job often enough: " +
+        "do it, then td_work with `ready: true`. 'waiting for Michael' means stop: his yes on the board starts the job.\n\n" +
+        "At most two offers wait at a time, so offer only what clearly saves him work. Never for sending, booking, paying or deleting, and not for work he asked for.",
+      inputSchema: {
+        id: TaskIdSchema,
+        job: z.enum(JOBS).describe("The kind of work."),
+        say: title,
+        why: z.string().min(1).max(600).describe("What it saves him, in one line."),
+        agent,
+        ...strand,
+      },
+      annotations,
+    },
+    async (a) => toolResult(await offer({ agent: a.agent, title: a.say, why: a.why, task: a.id, job: a.job, thread: a.thread, from: a.from, needs: a.needs })),
   );
 
   server.registerTool(

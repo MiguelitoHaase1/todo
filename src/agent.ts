@@ -145,6 +145,28 @@ export async function addLesson(lesson: string, evidence: string): Promise<{ sav
   return { saved, he_dropped: known.filter((k) => k.status === "dropped").map((k) => k.lesson) };
 }
 
+/** Kinds of work an agent may offer. What reaches someone else (send, book, pay) is not among them. */
+export const JOBS = ["research", "comparison", "draft", "check", "plan"] as const;
+
+export function checkJob(job?: string): string {
+  const name = job?.trim().toLowerCase() ?? "";
+  if (!(JOBS as readonly string[]).includes(name)) throw new Error("--job is one of research, comparison, draft, check or plan.");
+  return name;
+}
+
+/** Work he didn't ask for (f82141de). "go ahead" means start now, anything else means wait for his yes. */
+export async function offer(input: { agent: string; title: string; why: string; task: string; job?: string; scheduled?: boolean } & Strand):
+  Promise<{ outcome: "go ahead" | "waiting for Michael"; row: AgentAction; learned?: unknown }> {
+  const job = checkJob(input.job);
+  const strand = strandFor(input);
+  const taskId = await fullId(input.task);
+  const result = await sbRpc<{ outcome: "go ahead" | "waiting for Michael"; row: AgentAction }>("agent_offer", {
+    p_agent: input.agent, p_title: input.title, p_why: input.why, p_task_id: taskId, p_job: job, p_scheduled: input.scheduled ?? false,
+  });
+  const placed = { ...result, row: await onStrand(result.row, strand) };
+  return result.outcome === "go ahead" ? { ...placed, learned: await learnedFor(taskId, input.agent) } : placed;
+}
+
 async function fullId(id?: string): Promise<string | null> {
   return id ? (await resolveTaskOrThrow(id)).id : null;
 }
