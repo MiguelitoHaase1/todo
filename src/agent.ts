@@ -79,8 +79,31 @@ export function toStrand({ thread, from, needs }: Strand): { p_thread: string | 
   return p_thread || p_from || p_needs ? { p_thread, p_from, p_needs } : null;
 }
 
-async function onStrand(row: AgentAction, strand: ReturnType<typeof toStrand>): Promise<AgentAction> {
-  return strand ? sbRpc<AgentAction>("agent_thread", { p_id: row.id, ...strand }) : row;
+/**
+ * The change on the card is saved before this. So a problem here is a warning on the row and never an
+ * error: an agent that tries again would do the same change twice.
+ */
+export async function onStrand(row: AgentAction, strand: ReturnType<typeof toStrand>, rpc: typeof sbRpc = sbRpc): Promise<AgentAction & { warning?: string }> {
+  if (!strand) return row;
+  const say = (err: unknown) => (err instanceof Error ? err.message : String(err));
+  try {
+    return await rpc<AgentAction>("agent_thread", { p_id: row.id, ...strand });
+  } catch (err) {
+    const warning = `Your work is saved, don't do it again. About its thread: ${say(err)}`;
+    if (!strand.p_from) return { ...row, warning };
+    try {
+      return { ...await rpc<AgentAction>("agent_thread", { p_id: row.id, ...strand, p_from: null }), warning };
+    } catch (again) {
+      return { ...row, warning: `Your work is saved, don't do it again. About its thread: ${say(again)}` };
+    }
+  }
+}
+
+/** Threads live on a card. Checked before anything is saved. */
+function strandFor(input: Strand & { task?: string }): ReturnType<typeof toStrand> {
+  const strand = toStrand(input);
+  if (strand && !input.task) throw new Error("A thread belongs to a card, so give the task's id, or leave out thread, from and needs.");
+  return strand;
 }
 
 async function fullId(id?: string): Promise<string | null> {
@@ -96,7 +119,7 @@ export async function act(input: {
   links?: WorkLink[];
   suggest?: boolean;
 } & Strand): Promise<ActResult> {
-  const strand = toStrand(input); // before the change, so a wrong name changes nothing
+  const strand = strandFor(input); // before the change, so a wrong name changes nothing
   const result = await sbRpc<ActResult>("agent_act", {
     p_agent: input.agent,
     p_title: input.title,
@@ -116,7 +139,7 @@ export async function logWork(input: {
   links?: WorkLink[];
   ready?: boolean;
 } & Strand): Promise<AgentAction> {
-  const strand = toStrand(input);
+  const strand = strandFor(input);
   const row = await sbRpc<AgentAction>("agent_log_work", {
     p_agent: input.agent,
     p_title: input.title,

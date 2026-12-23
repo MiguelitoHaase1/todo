@@ -1,7 +1,7 @@
 /** Agents on the board (84430bc4): the parts that run outside the database. */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { checkLinks, toStrand } from "./agent.ts";
+import { checkLinks, onStrand, toStrand } from "./agent.ts";
 import { parseChanges, parseLink } from "./commands/agent.ts";
 
 describe("links on agent work", () => {
@@ -39,5 +39,22 @@ describe("threads on a card (9ef54b09)", () => {
   it("refuses a name that doesn't fit on the card, and a need that is a whole mail", () => {
     assert.throws(() => toStrand({ thread: "x".repeat(41) }), /40/);
     assert.throws(() => toStrand({ needs: "x".repeat(301) }), /300/);
+  });
+});
+
+describe("onStrand (9ef54b09)", () => {
+  const row = { id: "a" } as never;
+  it("a wrong --from still puts the work in its thread, and says so", async () => {
+    const calls: unknown[] = [];
+    const rpc = async (_: string, args: Record<string, unknown>) => { calls.push(args.p_from); if (args.p_from) throw new Error("no thread Plan"); return { id: "a", thread: "Prices" }; };
+    const out = await onStrand(row, { p_thread: "Prices", p_from: "Plan", p_needs: null }, rpc as never);
+    assert.deepEqual(calls, ["Plan", null]);
+    assert.equal(out.thread, "Prices");
+    assert.match(out.warning ?? "", /no thread Plan/);
+  });
+  it("the change is saved already, so a failure is a warning and not an error", async () => {
+    const out = await onStrand(row, { p_thread: "Prices", p_from: null, p_needs: null }, (async () => { throw new Error("offline"); }) as never);
+    assert.equal(out.id, "a");
+    assert.match(out.warning ?? "", /saved.*offline/i);
   });
 });
