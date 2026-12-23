@@ -39,7 +39,10 @@ begin
   j := public.agent_not_quite(w, null, null, false);
   insert into r(step,got) values ('put it back: null null', concat_ws(' ', coalesce(j->>'not_quite_at','null'), coalesce(j->>'not_quite','null')));
   perform public.agent_good(w);
-  insert into r(step,got) select 'a plain Used it is not in the way of the answers: Edit B', string_agg(x->>'result', ', ') from jsonb_array_elements(public.agent_learned(t) -> 'his_answers') x;
+  insert into r(step,got) select 'Used it with words still counts, his words are in it: Draft, Edit B', string_agg(x->>'result', ', ') from jsonb_array_elements(public.agent_learned(t) -> 'his_answers') x;
+
+  update public.agent_actions set feedback = null where id = w;
+  insert into r(step,got) select 'a plain Used it is not in the way: Edit B', string_agg(x->>'result', ', ') from jsonb_array_elements(public.agent_learned(t) -> 'his_answers') x;
 
   insert into public.agent_lessons(scope,lesson,evidence,status) values ('board','Short','e','new'),('brew','Brew only','e','new'),('board','Gone','e','dropped');
   insert into r(step,got) select 'lessons: only the board''s, never a dropped one: ["Short"]', (public.agent_learned(t) -> 'lessons')::text;
@@ -55,5 +58,5 @@ do $$ begin
   perform public.agent_not_quite((select id from public.agent_actions where title = 'Draft' and agent = '#x'));
 exception when others then insert into r(step,got) values ('an agent can''t judge', sqlerrm); end $$;
 reset role;
-do $$ declare x text; begin select string_agg(step||' => '||coalesce(got,'NULL'), E'\n' order by n) into x from r; raise exception E'RESULTS\n%', x; end $$;
+do $$ declare x text; begin select string_agg(step||' => '||coalesce(got,'NULL'), E'\n' order by n desc) into x from r; raise exception E'RESULTS\n%', x; end $$;
 rollback;
