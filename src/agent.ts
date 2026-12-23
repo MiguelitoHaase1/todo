@@ -28,6 +28,7 @@ export interface AgentAction {
   thread: string | null;
   thread_from: string | null;
   needs: string | null;
+  needs_met_at: string | null; // he tapped "I did it"
 }
 
 /** Which strand of the card's yarn a row belongs to (9ef54b09). */
@@ -138,7 +139,7 @@ export async function takeBack(id: string, feedback?: string): Promise<{ row: Ag
 }
 
 // Not the old and new field values: one edited description would fill the agent's context.
-const INBOX_COLUMNS = "id,created_at,agent,kind,action,task_id,title,why,links,status,feedback,decided_at,thread,thread_from,needs";
+const INBOX_COLUMNS = "id,created_at,agent,kind,action,task_id,title,why,links,status,feedback,decided_at,thread,thread_from,needs,needs_met_at";
 
 /** What agents did on one card, newest first, with his answers. */
 export async function cardActions(taskId: string, limit = 10): Promise<AgentAction[]> {
