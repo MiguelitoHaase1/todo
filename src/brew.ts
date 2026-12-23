@@ -25,7 +25,17 @@ export interface BrewSlot {
   /** The first is the suggestion. "Something else" shows the next. */
   options: BrewOption[];
 }
+/** The top of the Agenda (23 Dec): what the day is about, before any list. */
+export interface BrewBrief {
+  /** The most important thing today. A goal for the day, not the title of a task. */
+  goal: string;
+  /** What kind of day it is: the date, the calendar, the mail, what he just finished. */
+  about: string;
+  /** Why the rest of what is due isn't in the plan. */
+  left_out?: string | null;
+}
 export interface BrewPlan {
+  brief: BrewBrief;
   events: BrewEvent[];
   slots: BrewSlot[];
   lesson?: { lesson: string; evidence: string };
@@ -45,10 +55,12 @@ export interface Answer {
 }
 
 export const MAX_SLOTS = 4;
+/** He doesn't want to read which P a task has. */
+export const NAMES_A_P = /\bP[0-4]s?\b/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Everything wrong with a plan, in words the planning run can act on. Empty = good. */
-export function planProblems(plan: BrewPlan, open: OpenTask[]): string[] {
+export function planProblems(plan: BrewPlan, open: OpenTask[], date: string): string[] {
   const out: string[] = [];
   const spans = [
     ...plan.events.map((e) => ({ ...e, name: `event "${e.title}"`, slot: false })),
@@ -66,8 +78,18 @@ export function planProblems(plan: BrewPlan, open: OpenTask[]): string[] {
     if ((a.slot || b.slot) && a.start < b.end && b.start < a.end) out.push(`${a.name} overlaps ${b.name}`);
   }));
 
+  const { goal, about, left_out } = plan.brief ?? {};
+  if (!goal?.trim() || goal.length > 90) out.push("brief.goal: the most important thing today, 90 characters at most");
+  if (!about?.trim() || about.length > 450) out.push("brief.about: what kind of day it is, 450 characters at most");
+  const planned = new Set(plan.slots.map((s) => s.options[0]?.task_id));
+  const waiting = open.filter((t) => t.due_date && t.due_date <= date && !planned.has(t.id));
+  if (waiting.length && !left_out?.trim()) out.push(`brief.left_out: ${waiting.length} due tasks aren't in the plan, say why`);
+  if (left_out && left_out.length > 300) out.push("brief.left_out: 300 characters at most");
+  const words = [goal, about, left_out, ...plan.slots.flatMap((s) => s.options.map((o) => o.why))];
+  for (const w of words) if (w && NAMES_A_P.test(w)) out.push(`"${w}": no P-number (P0 to P4), say why it matters instead`);
+
   if (plan.slots.length > MAX_SLOTS) out.push(`${plan.slots.length} slots, ${MAX_SLOTS} is the most`);
-  if (plan.slots.length && plan.slots.filter((s) => s.main).length !== 1) out.push("exactly one slot is main: the most important thing today");
+  if (plan.slots.length && plan.slots.filter((s) => s.main).length !== 1) out.push("exactly one slot is main: the task that does most for the goal");
   const ids = new Set(open.map((t) => t.id));
   const used = new Set<string>();
   for (const s of plan.slots) {
