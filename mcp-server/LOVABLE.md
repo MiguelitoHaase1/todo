@@ -76,6 +76,7 @@ more times.
 | `td_triage_execute` | `reply`, e.g. `"drop 1 3, defer 2, keep 4"` | Applies triage. **Defer** moves the due date one week out |
 | `td_act` | `say`, `why` (required), `id`, plus the fields to change | A change I didn't ask for. It lands in the board's inbox with Undo. Without `id` it suggests a new task |
 | `td_work` | `say`, `id`, `links`, `ready` | Shows your work on a card, with links |
+| `td_offer` | `id`, `job`, `say`, `why` | Offers work I didn't ask for. Start only when it answers `go ahead` |
 | `td_takeback` | `action_id`, `reason` | Undoes or rejects an action when I say so |
 | `td_lesson` | `lesson`, `evidence` | Saves a rule I stated myself, for every agent. Never your own conclusion |
 

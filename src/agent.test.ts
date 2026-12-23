@@ -1,7 +1,7 @@
 /** Agents on the board (84430bc4): the parts that run outside the database. */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { checkLesson, checkLinks, learnedFor, onStrand, toStrand } from "./agent.ts";
+import { JOBS, checkJob, checkLesson, checkLinks, learnedFor, onStrand, toStrand } from "./agent.ts";
 import { parseChanges, parseLink } from "./commands/agent.ts";
 
 describe("links on agent work", () => {
@@ -78,5 +78,13 @@ describe("what an agent gets handed (c3e49aae)", () => {
     assert.throws(() => checkLesson("short mails ", "x", [{ lesson: "Short mails", status: "new" }]), /already/);
     assert.throws(() => checkLesson("Short mails", "x", [{ lesson: "Short mails", status: "dropped" }]), /dropped/);
     assert.deepEqual(checkLesson(" Short mails ", " He said so ", []), { lesson: "Short mails", evidence: "He said so" });
+  });
+});
+
+describe("offering work he didn't ask for (f82141de)", () => {
+  it("knows the kinds of job, and nothing that reaches someone else is one", () => {
+    assert.deepEqual([...JOBS], ["research", "comparison", "draft", "check", "plan"]);
+    assert.equal(checkJob(" Draft "), "draft");
+    for (const bad of ["send", "book", "", undefined]) assert.throws(() => checkJob(bad), /research, comparison, draft, check or plan/);
   });
 });

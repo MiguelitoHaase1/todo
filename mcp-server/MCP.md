@@ -267,6 +267,12 @@ among its last five becomes a suggestion, until he has accepted enough of them a
 Put your work on a card, with links. `say`, `id`, `links`, `agent`, and `ready: true` when it can be
 opened. Until then the card says the agent is working. Also `thread`, `from` and `needs`, as above.
 
+#### `td_offer`
+Before you prepare something he didn't ask for: `id`, `job` (research, comparison, draft, check or plan), `say`, `why`.
+`go ahead` means do it and end with `td_work`, `ready: true`. `waiting for Michael` means stop: his yes on the board
+sends the job to the channel that offered it. A kind of job may start by itself after five yeses, and three noes among
+the last five take that away. At most two offers wait at a time. The rules are in `agent_offer` and `agent_jobs`.
+
 #### `td_takeback`
 Undo an action or reject a suggestion when he says so. If a newer change to the same field sits on
 top, undo that one first. `action_id` from `td_inbox`, and `reason` in

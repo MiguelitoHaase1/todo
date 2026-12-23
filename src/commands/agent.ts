@@ -1,11 +1,11 @@
 /**
- * td act / suggest / work / takeback / lesson / inbox: what agents do on the board.
+ * td act / suggest / work / offer / takeback / lesson / inbox: what agents do on the board.
  * Michael sees every one of these in the board's inbox and can undo it there.
  */
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { act, addLesson, inbox, logWork, takeBack, toChanges, type WorkLink } from "../agent.ts";
+import { act, addLesson, inbox, offer, logWork, takeBack, toChanges, type WorkLink } from "../agent.ts";
 import { mergeNote } from "../format.ts";
 import { resolveTaskOrThrow, sbUpdate } from "../supabase.ts";
 
@@ -20,6 +20,10 @@ export const AGENT_USAGE = `  td act <id> --say "…" --why "…" [--due DATE] [
                                                  --thread "Prices" the topic, two or three words. Same topic, same name
                                                  --from "The plan" the thread a new one grew out of
                                                  --needs "Pick one of the three" what only Michael can do next
+  td offer <id> --job draft --say "…" --why "…"  Work he didn't ask for. "go ahead": start, then td work --ready.
+                                                 "waiting for Michael": stop. His yes sends the job to you.
+                                                 --job: research, comparison, draft, check or plan
+                                                 --scheduled only in a run he set up himself
   td takeback <action-id> [--why "…"]            Undo or reject an action, when he says so
   td lesson --say "…" --why "…"                  A rule he said himself ("always", "never"), for every agent.
                                                  --why is his own words. He can drop it on the Agenda
@@ -66,6 +70,8 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
       append: { type: "string" },
       link: { type: "string", multiple: true, default: [] },
       ready: { type: "boolean", default: false },
+      job: { type: "string" },
+      scheduled: { type: "boolean", default: false },
       listen: { type: "string" },
       thread: { type: "string" },
       from: { type: "string" },
@@ -98,6 +104,10 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
   }
   if (command === "act" && !id) throw new Error("td act needs a task id. For a new task use td suggest.");
   if (!v.why) throw new Error("--why is missing: one line on the reason. It is what Michael reads.");
+  if (command === "offer") {
+    if (!id) throw new Error("td offer needs a task id.");
+    return print(await offer({ agent: v.agent, title: v.say, why: v.why, task: id, job: v.job, scheduled: v.scheduled, ...strand }));
+  }
   if (v.append !== undefined) {
     if (!id) throw new Error("--append needs a task id.");
     if (v.description !== undefined) throw new Error("Use --append or -d, not both.");
