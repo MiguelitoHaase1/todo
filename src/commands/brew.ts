@@ -19,12 +19,13 @@ const openTasks = (until: string) =>
 /** What a plan is made from. `open` is what the finished plan is checked against. */
 export async function brewContext(date: string) {
   // Two days ahead: something due Thursday can be the right thing for Tuesday.
-  const [open, answers, lessons, [last], said] = await Promise.all([
+  const [open, answers, lessons, [last], said, finished] = await Promise.all([
     openTasks(daysBefore(date, -2)),
     sbSelect<Answer>("brew_answers", `date=gte.${daysBefore(date, 30)}`, "answered_at.desc", "date,task_id,title,start,answer,reason"),
     sbSelect<{ status: string }>("agent_lessons", "scope=eq.brew", "created_at.desc", "lesson,evidence,status"),
     sbSelect<Record<string, unknown>>("brew_days", `date=lt.${date}&limit=1`, "date.desc", "date,recap_note,tomorrow_note"),
     sbSelect<Record<string, unknown>>("brew_feedback", `date=gte.${daysBefore(date, 14)}&limit=10`, "created_at.desc", "date,words,reply"),
+    sbSelect<Record<string, unknown>>("tasks", `status=eq.done&completed_at=gte.${daysBefore(date, 2)}`, "completed_at.desc", "title,completed_at"),
   ]);
   return {
     open,
@@ -35,6 +36,7 @@ export async function brewContext(date: string) {
       his_feedback_on_plans: said,
       lessons: { use: lessons.filter((l) => l.status !== "dropped"), he_dropped: lessons.filter((l) => l.status === "dropped") },
       last_recap: last ?? null,
+      finished_lately: finished,
     },
   };
 }
@@ -52,9 +54,9 @@ export async function cmdBrew(args: string[]): Promise<void> {
     if (!file) throw new Error("which plan? td brew save plan.json");
     const plan = JSON.parse(readFileSync(file, "utf8")) as BrewPlan;
     const tasks = await openTasks(daysBefore(date, -2));
-    const problems = planProblems(plan, tasks);
+    const problems = planProblems(plan, tasks, date);
     if (problems.length) throw new Error(`the plan isn't saved:\n- ${problems.join("\n- ")}`);
-    await sbUpsert("brew_days", "date", { date, events: plan.events, slots: withTasks(plan, tasks), planned_at: new Date().toISOString() });
+    await sbUpsert("brew_days", "date", { date, brief: plan.brief, events: plan.events, slots: withTasks(plan, tasks), planned_at: new Date().toISOString() });
     if (plan.lesson) await sbInsert("agent_lessons", { ...plan.lesson, scope: "brew" });
     console.log(`Saved ${date}: ${plan.events.length} from the calendar, ${plan.slots.length} suggested. https://pwa-seven-rosy.vercel.app/day`);
     return;
