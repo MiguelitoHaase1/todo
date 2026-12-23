@@ -1,7 +1,7 @@
 /** Agents on the board (84430bc4): the parts that run outside the database. */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { checkLinks, onStrand, toStrand } from "./agent.ts";
+import { checkLesson, checkLinks, learnedFor, onStrand, toStrand } from "./agent.ts";
 import { parseChanges, parseLink } from "./commands/agent.ts";
 
 describe("links on agent work", () => {
@@ -56,5 +56,27 @@ describe("onStrand (9ef54b09)", () => {
     const out = await onStrand(row, { p_thread: "Prices", p_from: null, p_needs: null }, (async () => { throw new Error("offline"); }) as never);
     assert.equal(out.id, "a");
     assert.match(out.warning ?? "", /saved.*offline/i);
+  });
+});
+
+describe("what an agent gets handed (c3e49aae)", () => {
+  const learned = { lessons: ["Mails: one page"], his_answers: [] };
+  it("asks with the card and who is working", async () => {
+    const calls: unknown[] = [];
+    const out = await learnedFor("card-1", "#todo", (async (fn: string, args: unknown) => { calls.push([fn, args]); return learned; }) as never);
+    assert.deepEqual(calls, [["agent_learned", { p_task_id: "card-1", p_agent: "#todo" }]]);
+    assert.deepEqual(out, learned);
+  });
+  it("a failure says so and never stops the work", async () => {
+    const out = await learnedFor("card-1", "#todo", (async () => { throw new Error("offline"); }) as never);
+    assert.match((out as { warning: string }).warning, /offline/);
+  });
+  it("a lesson is one sentence with his words behind it, and not one he has or dropped", () => {
+    assert.throws(() => checkLesson("", "x", []), /lesson/);
+    assert.throws(() => checkLesson("Short mails", " ", []), /evidence/);
+    assert.throws(() => checkLesson("x".repeat(201), "x", []), /200/);
+    assert.throws(() => checkLesson("short mails ", "x", [{ lesson: "Short mails", status: "new" }]), /already/);
+    assert.throws(() => checkLesson("Short mails", "x", [{ lesson: "Short mails", status: "dropped" }]), /dropped/);
+    assert.deepEqual(checkLesson(" Short mails ", " He said so ", []), { lesson: "Short mails", evidence: "He said so" });
   });
 });
