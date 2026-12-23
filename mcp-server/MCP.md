@@ -254,6 +254,9 @@ Change a task on your own initiative. It happens at once and lands in the inbox 
 | `links` | `[{ label, url }]`, up to 6 | |
 | `agent` | string | Default `Claude`. |
 | `suggest` | boolean | Ask first. |
+| `thread` | string, up to 40 chars | The topic on the card, two or three words. Same topic, same name. |
+| `from` | string | Only for a new thread: the one it grew out of. It must exist on the card. |
+| `needs` | string, up to 300 chars | What only Michael can do next. Yellow on the card until he taps "I did it". |
 
 Returns `outcome` (`done` or `waiting for Michael`), `asked_because`, `row` and `noes`.
 
@@ -262,7 +265,7 @@ among its last five becomes a suggestion, until he has accepted enough of them a
 
 #### `td_work`
 Put your work on a card, with links. `say`, `id`, `links`, `agent`, and `ready: true` when it can be
-opened. Until then the card says the agent is working.
+opened. Until then the card says the agent is working. Also `thread`, `from` and `needs`, as above.
 
 #### `td_takeback`
 Undo an action or reject a suggestion when he says so. If a newer change to the same field sits on
