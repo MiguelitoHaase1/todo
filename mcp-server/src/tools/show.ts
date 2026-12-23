@@ -12,6 +12,7 @@ import {
   type TaskLink,
   type LinkType,
 } from "../_shared/supabase.js";
+import { learnedFor } from "../_shared/agent.js";
 import { TaskIdSchema } from "../schemas.js";
 import { toolResult } from "../util/result.js";
 
@@ -62,7 +63,8 @@ export function registerShowTool(server: McpServer): void {
         `Get a single task with its labels and links. Accepts UUID or short prefix.\n\n` +
         `Args:\n` +
         `  - id (required): task UUID or unique short prefix\n\n` +
-        `Returns: the Task plus { labels: string[], links: { id, title, linkType, direction }[] }.`,
+        `Returns: the Task plus { labels: string[], links: { id, title, linkType, direction }[], learned }. ` +
+        `\`learned\` is what Michael said about earlier agent work, and the lessons that stand. Follow it when you work on the card.`,
       inputSchema: InputSchema,
       annotations: {
         readOnlyHint: true,
@@ -74,7 +76,7 @@ export function registerShowTool(server: McpServer): void {
     async (args) => {
       const task = await resolveTaskOrThrow(args.id);
 
-      const [labelNames, linkedTasks] = await Promise.all([
+      const [labelNames, linkedTasks, learned] = await Promise.all([
         sbSelect<TaskLabel>(
           "task_labels",
           `task_id=eq.${task.id}&select=label_id,labels(name,label_type)`,
@@ -86,9 +88,10 @@ export function registerShowTool(server: McpServer): void {
           )
           .catch(() => [] as string[]),
         getLinkedTasks(task.id),
+        learnedFor(task.id, null),
       ]);
 
-      return toolResult({ ...task, labels: labelNames, links: linkedTasks });
+      return toolResult({ ...task, labels: labelNames, links: linkedTasks, learned });
     },
   );
 }

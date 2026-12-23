@@ -1,12 +1,12 @@
 /**
  * Agents on the board: act first, Michael undoes (hypothesis 84430bc4).
- * td_act, td_work, td_takeback, td_inbox. The rules live in the database
+ * td_act, td_work, td_takeback, td_lesson, td_inbox. The rules live in the database
  * functions, see supabase/migrations/20261214140000_agent_actions.sql.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { act, inbox, logWork, takeBack, toChanges } from "../_shared/agent.js";
+import { act, addLesson, inbox, logWork, takeBack, toChanges } from "../_shared/agent.js";
 import { IsoDateSchema, PrioritySchema, TaskIdSchema } from "../schemas.js";
 import { toolResult } from "../util/result.js";
 
@@ -33,7 +33,7 @@ export function registerAgentTools(server: McpServer): void {
       title: "Read Michael's agent inbox and what he has said no to",
       description:
         "Read this before you act on his tasks on your own initiative. Returns the latest agent actions and `feedback`: " +
-        "`noes` are changes he undid or rejected, with his reason, and `ask_first` lists the kinds of change that are suggestions only right now.",
+        "`noes` are changes he undid or rejected and work he called not quite right, with his reason, `lessons` are rules that always hold, and `ask_first` lists the kinds of change that are suggestions only right now.",
       inputSchema: { limit: z.number().int().min(1).max(100).default(20).optional() },
       annotations: { ...annotations, readOnlyHint: true, idempotentHint: true },
     },
@@ -79,7 +79,8 @@ export function registerAgentTools(server: McpServer): void {
       title: "Show your work on a card",
       description:
         "Put work you are doing, or have finished, on the board with links, so Michael finds it on the card and not in a chat. " +
-        "Call it when you start something that takes a while, and again with `ready: true` when it can be opened.",
+        "Call it when you start something that takes a while, and again with `ready: true` when it can be opened. " +
+        "The first call returns `learned`: what he said about earlier work, and the lessons that stand. Follow them.",
       inputSchema: {
         id: TaskIdSchema.optional(),
         say: title,
@@ -107,5 +108,21 @@ export function registerAgentTools(server: McpServer): void {
       annotations,
     },
     async ({ action_id, reason }) => toolResult(await takeBack(action_id, reason)),
+  );
+
+  server.registerTool(
+    "td_lesson",
+    {
+      title: "Save a rule Michael gave the agents",
+      description:
+        "Only when he said himself how agents should always or never work on his tasks. Every agent gets it with the next card, and he can drop it on the Agenda. " +
+        "Not for your own conclusions, and not for something about one task.",
+      inputSchema: {
+        lesson: z.string().min(1).max(200).describe("One plain sentence: 'Mails to the bank: one page, in Danish.'"),
+        evidence: z.string().min(1).max(400).describe("His own words, and where he said them."),
+      },
+      annotations,
+    },
+    async ({ lesson, evidence }) => toolResult(await addLesson(lesson, evidence)),
   );
 }

@@ -1,11 +1,11 @@
 /**
- * td act / suggest / work / takeback / inbox: what agents do on the board.
+ * td act / suggest / work / takeback / lesson / inbox: what agents do on the board.
  * Michael sees every one of these in the board's inbox and can undo it there.
  */
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { act, inbox, logWork, takeBack, toChanges, type WorkLink } from "../agent.ts";
+import { act, addLesson, inbox, logWork, takeBack, toChanges, type WorkLink } from "../agent.ts";
 import { mergeNote } from "../format.ts";
 import { resolveTaskOrThrow, sbUpdate } from "../supabase.ts";
 
@@ -21,6 +21,8 @@ export const AGENT_USAGE = `  td act <id> --say "…" --why "…" [--due DATE] [
                                                  --from "The plan" the thread a new one grew out of
                                                  --needs "Pick one of the three" what only Michael can do next
   td takeback <action-id> [--why "…"]            Undo or reject an action, when he says so
+  td lesson --say "…" --why "…"                  A rule he said himself ("always", "never"), for every agent.
+                                                 --why is his own words. He can drop it on the Agenda
   td inbox                                       His inbox, and what he has said no to`;
 
 /** "Draft=https://…" or a bare URL. */
@@ -80,6 +82,7 @@ export async function cmdAgent(command: string, args: string[]): Promise<void> {
     return print(await takeBack(id, v.why));
   }
   if (!v.say) throw new Error(`--say is missing: one line on what you did.\n${AGENT_USAGE}`);
+  if (command === "lesson") return print(await addLesson(v.say, v.why ?? ""));
   const links = v.link.map(parseLink);
   const strand = { thread: v.thread, from: v.from, needs: v.needs };
   const listen = v.listen ? readFileSync(v.listen, "utf8").trim() : null;

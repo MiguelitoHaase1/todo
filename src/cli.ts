@@ -91,6 +91,7 @@ async function main() {
     case "suggest":
     case "work":
     case "takeback":
+    case "lesson":
     case "inbox":
       await cmdAgent(command, rest);
       break;

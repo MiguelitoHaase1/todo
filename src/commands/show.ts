@@ -1,4 +1,4 @@
-import { cardActions } from "../agent.ts";
+import { cardActions, learnedFor } from "../agent.ts";
 import { cardFiles, resolveTask, sbSelect, linkDirection, type Task, type TaskLabel, type TaskLink, type LinkType } from "../supabase.ts";
 import { formatTaskDetail, shortId } from "../format.ts";
 
@@ -47,7 +47,7 @@ export async function cmdShow(args: string[]): Promise<void> {
 
   const task = await resolveTask(id);
 
-  const [labelNames, linkedTasks, files, agentActions] = await Promise.all([
+  const [labelNames, linkedTasks, files, agentActions, learned] = await Promise.all([
     sbSelect<TaskLabel>(
       "task_labels",
       `task_id=eq.${task.id}&select=label_id,labels(name,label_type)`,
@@ -59,10 +59,11 @@ export async function cmdShow(args: string[]): Promise<void> {
     getLinkedTasks(task.id),
     cardFiles(task.id),
     cardActions(task.id),
+    jsonMode ? learnedFor(task.id, null) : null, // agents read the JSON
   ]);
 
   if (jsonMode) {
-    console.log(JSON.stringify({ ...task, labels: labelNames, links: linkedTasks, files, agent_actions: agentActions }, null, 2));
+    console.log(JSON.stringify({ ...task, labels: labelNames, links: linkedTasks, files, agent_actions: agentActions, learned }, null, 2));
   } else {
     let output = formatTaskDetail(task, labelNames);
     if (linkedTasks.length > 0) {

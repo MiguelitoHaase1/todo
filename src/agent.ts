@@ -5,7 +5,7 @@
  * of change he keeps undoing turns into a suggestion) live in the database.
  */
 
-import { resolveTaskOrThrow, sbRpc, sbSelect } from "./supabase.ts";
+import { resolveTaskOrThrow, sbInsert, sbRpc, sbSelect } from "./supabase.ts";
 
 export interface WorkLink {
   label: string;
@@ -29,6 +29,9 @@ export interface AgentAction {
   thread_from: string | null;
   needs: string | null;
   needs_met_at: string | null; // he tapped "I did it"
+  good_at: string | null; // "Used it"
+  not_quite_at: string | null;
+  not_quite: string | null; // one of the four reasons
 }
 
 /** Which strand of the card's yarn a row belongs to (9ef54b09). */
@@ -106,6 +109,42 @@ function strandFor(input: Strand & { task?: string }): ReturnType<typeof toStran
   return strand;
 }
 
+/** What he said about earlier results, and the lessons that stand. Handed over with a card (c3e49aae). */
+export interface Learned {
+  lessons: string[];
+  his_answers: { he_said: string; his_words?: string; result: string; agent: string; on_this_card: boolean; when: string }[];
+}
+
+/** Never in the way of the work: without it the agent only knows less, and is told so. */
+export async function learnedFor(taskId: string | null, agent: string | null, rpc: typeof sbRpc = sbRpc): Promise<Learned | { warning: string }> {
+  try {
+    return await rpc<Learned>("agent_learned", { p_task_id: taskId, p_agent: agent });
+  } catch (err) {
+    return { warning: `Couldn't read what he said about earlier work: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+interface Lesson {
+  lesson: string;
+  status: string;
+}
+
+export function checkLesson(lesson: string, evidence: string, known: Lesson[]): { lesson: string; evidence: string } {
+  const row = { lesson: lesson.trim(), evidence: evidence.trim() };
+  if (!row.lesson || row.lesson.length > 200) throw new Error("A lesson is one plain sentence, 200 characters at most.");
+  if (!row.evidence || row.evidence.length > 400) throw new Error("A lesson needs evidence, 400 characters at most: his own words, and where he said them.");
+  const same = known.find((k) => k.lesson.trim().toLowerCase() === row.lesson.toLowerCase());
+  if (same) throw new Error(same.status === "dropped" ? "He dropped that lesson. Don't bring it back." : "That lesson is there already.");
+  return row;
+}
+
+/** A rule he said himself ("always", "never"). It counts at once, and he can drop it on the Agenda. */
+export async function addLesson(lesson: string, evidence: string): Promise<{ saved: unknown; he_dropped: string[] }> {
+  const known = await sbSelect<Lesson>("agent_lessons", "scope=eq.board", "created_at.desc", "lesson,status");
+  const saved = await sbInsert("agent_lessons", { ...checkLesson(lesson, evidence, known), scope: "board" });
+  return { saved, he_dropped: known.filter((k) => k.status === "dropped").map((k) => k.lesson) };
+}
+
 async function fullId(id?: string): Promise<string | null> {
   return id ? (await resolveTaskOrThrow(id)).id : null;
 }
@@ -138,16 +177,19 @@ export async function logWork(input: {
   task?: string;
   links?: WorkLink[];
   ready?: boolean;
-} & Strand): Promise<AgentAction> {
+} & Strand): Promise<AgentAction & { learned?: Learned | { warning: string } }> {
   const strand = strandFor(input);
+  const taskId = await fullId(input.task);
   const row = await sbRpc<AgentAction>("agent_log_work", {
     p_agent: input.agent,
     p_title: input.title,
-    p_task_id: await fullId(input.task),
+    p_task_id: taskId,
     p_links: checkLinks(input.links),
     p_ready: input.ready ?? false,
   });
-  return onStrand(row, strand);
+  const placed = await onStrand(row, strand);
+  // At the start of the work it still helps. When it's ready it's too late.
+  return input.ready ? placed : { ...placed, learned: await learnedFor(taskId, input.agent) };
 }
 
 /** Undo or reject on Michael's word. Accepting is his alone, on the board. */
@@ -162,7 +204,7 @@ export async function takeBack(id: string, feedback?: string): Promise<{ row: Ag
 }
 
 // Not the old and new field values: one edited description would fill the agent's context.
-const INBOX_COLUMNS = "id,created_at,agent,kind,action,task_id,title,why,links,status,feedback,decided_at,thread,thread_from,needs,needs_met_at";
+const INBOX_COLUMNS = "id,created_at,agent,kind,action,task_id,title,why,links,status,feedback,decided_at,thread,thread_from,needs,needs_met_at,good_at,not_quite_at,not_quite";
 
 /** What agents did on one card, newest first, with his answers. */
 export async function cardActions(taskId: string, limit = 10): Promise<AgentAction[]> {
