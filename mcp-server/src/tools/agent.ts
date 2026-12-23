@@ -18,6 +18,12 @@ const links = z
   .optional()
   .describe("Links to the work: a Claude artifact, a draft, a session. They show on the card.");
 
+const strand = {
+  thread: z.string().max(40).optional().describe("The topic this belongs to on the card, two or three plain words: 'Prices'. Same topic, same name. Each topic is one strand of yarn on his board."),
+  from: z.string().max(40).optional().describe("Only for a new thread that came out of another one on the card: that thread's name."),
+  needs: z.string().max(300).optional().describe("The one thing only Michael can do next: 'Pick one of the three'. Leave it out when nothing waits for him."),
+};
+
 const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 
 export function registerAgentTools(server: McpServer): void {
@@ -56,13 +62,14 @@ export function registerAgentTools(server: McpServer): void {
         due_date: z.union([IsoDateSchema, z.literal("")]).optional().describe("YYYY-MM-DD, or empty string to clear."),
         status: z.enum(["open", "done", "dropped"]).optional(),
         links,
+        ...strand,
         suggest: z.boolean().default(false).optional().describe("Ask first instead of acting."),
       },
       annotations,
     },
     async (a) =>
       toolResult(
-        await act({ agent: a.agent, title: a.say, why: a.why, changes: toChanges(a), task: a.id, links: a.links, suggest: a.suggest }),
+        await act({ agent: a.agent, title: a.say, why: a.why, changes: toChanges(a), task: a.id, links: a.links, suggest: a.suggest, thread: a.thread, from: a.from, needs: a.needs }),
       ),
   );
 
@@ -78,11 +85,12 @@ export function registerAgentTools(server: McpServer): void {
         say: title,
         agent,
         links,
+        ...strand,
         ready: z.boolean().default(false).optional().describe("true when the work can be opened and used."),
       },
       annotations,
     },
-    async (a) => toolResult(await logWork({ agent: a.agent, title: a.say, task: a.id, links: a.links, ready: a.ready })),
+    async (a) => toolResult(await logWork({ agent: a.agent, title: a.say, task: a.id, links: a.links, ready: a.ready, thread: a.thread, from: a.from, needs: a.needs })),
   );
 
   server.registerTool(

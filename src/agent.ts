@@ -25,6 +25,17 @@ export interface AgentAction {
   status: "applied" | "pending" | "accepted" | "rejected" | "undone" | "working" | "ready";
   feedback: string | null;
   decided_at: string | null;
+  thread: string | null;
+  thread_from: string | null;
+  needs: string | null;
+  needs_met_at: string | null; // he tapped "I did it"
+}
+
+/** Which strand of the card's yarn a row belongs to (9ef54b09). */
+export interface Strand {
+  thread?: string;
+  from?: string;
+  needs?: string;
 }
 
 export interface ActResult {
@@ -60,6 +71,41 @@ export function toChanges(input: {
   }).filter(([, v]) => v !== undefined));
 }
 
+/** Arguments for agent_thread, or null when nothing was said: then the database picks the thread. */
+export function toStrand({ thread, from, needs }: Strand): { p_thread: string | null; p_from: string | null; p_needs: string | null } | null {
+  const [p_thread, p_from, p_needs] = [thread, from, needs].map((x) => x?.trim() || null) as (string | null)[];
+  if ((p_thread?.length ?? 0) > 40) throw new Error("A thread's name is 40 characters at most, two or three words.");
+  if ((p_needs?.length ?? 0) > 300) throw new Error("needs is 300 characters at most: the one thing he has to do.");
+  return p_thread || p_from || p_needs ? { p_thread, p_from, p_needs } : null;
+}
+
+/**
+ * The change on the card is saved before this. So a problem here is a warning on the row and never an
+ * error: an agent that tries again would do the same change twice.
+ */
+export async function onStrand(row: AgentAction, strand: ReturnType<typeof toStrand>, rpc: typeof sbRpc = sbRpc): Promise<AgentAction & { warning?: string }> {
+  if (!strand) return row;
+  const say = (err: unknown) => (err instanceof Error ? err.message : String(err));
+  try {
+    return await rpc<AgentAction>("agent_thread", { p_id: row.id, ...strand });
+  } catch (err) {
+    const warning = `Your work is saved, don't do it again. About its thread: ${say(err)}`;
+    if (!strand.p_from) return { ...row, warning };
+    try {
+      return { ...await rpc<AgentAction>("agent_thread", { p_id: row.id, ...strand, p_from: null }), warning };
+    } catch (again) {
+      return { ...row, warning: `Your work is saved, don't do it again. About its thread: ${say(again)}` };
+    }
+  }
+}
+
+/** Threads live on a card. Checked before anything is saved. */
+function strandFor(input: Strand & { task?: string }): ReturnType<typeof toStrand> {
+  const strand = toStrand(input);
+  if (strand && !input.task) throw new Error("A thread belongs to a card, so give the task's id, or leave out thread, from and needs.");
+  return strand;
+}
+
 async function fullId(id?: string): Promise<string | null> {
   return id ? (await resolveTaskOrThrow(id)).id : null;
 }
@@ -72,8 +118,9 @@ export async function act(input: {
   task?: string;
   links?: WorkLink[];
   suggest?: boolean;
-}): Promise<ActResult> {
-  return sbRpc<ActResult>("agent_act", {
+} & Strand): Promise<ActResult> {
+  const strand = strandFor(input); // before the change, so a wrong name changes nothing
+  const result = await sbRpc<ActResult>("agent_act", {
     p_agent: input.agent,
     p_title: input.title,
     p_why: input.why,
@@ -82,6 +129,7 @@ export async function act(input: {
     p_links: checkLinks(input.links),
     p_suggest: input.suggest ?? false,
   });
+  return { ...result, row: await onStrand(result.row, strand) };
 }
 
 export async function logWork(input: {
@@ -90,14 +138,16 @@ export async function logWork(input: {
   task?: string;
   links?: WorkLink[];
   ready?: boolean;
-}): Promise<AgentAction> {
-  return sbRpc<AgentAction>("agent_log_work", {
+} & Strand): Promise<AgentAction> {
+  const strand = strandFor(input);
+  const row = await sbRpc<AgentAction>("agent_log_work", {
     p_agent: input.agent,
     p_title: input.title,
     p_task_id: await fullId(input.task),
     p_links: checkLinks(input.links),
     p_ready: input.ready ?? false,
   });
+  return onStrand(row, strand);
 }
 
 /** Undo or reject on Michael's word. Accepting is his alone, on the board. */
@@ -112,7 +162,7 @@ export async function takeBack(id: string, feedback?: string): Promise<{ row: Ag
 }
 
 // Not the old and new field values: one edited description would fill the agent's context.
-const INBOX_COLUMNS = "id,created_at,agent,kind,action,task_id,title,why,links,status,feedback,decided_at";
+const INBOX_COLUMNS = "id,created_at,agent,kind,action,task_id,title,why,links,status,feedback,decided_at,thread,thread_from,needs,needs_met_at";
 
 /** What agents did on one card, newest first, with his answers. */
 export async function cardActions(taskId: string, limit = 10): Promise<AgentAction[]> {
