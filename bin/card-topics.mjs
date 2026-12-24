@@ -4,7 +4,7 @@
  *
  * Runs every minute as launchd com.haase.card-topics. Cards without a topic, open ones first, go to
  * Haiku in one question together with how his cards are sorted now. It only fills in empty ones, so a
- * card he moved stays put, and his moves are the examples it learns from. Nothing waiting: no question.
+ * card he moved stays put. His 80 newest sorted cards go along as examples. Nothing waiting: no question.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
