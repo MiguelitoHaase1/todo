@@ -248,6 +248,8 @@ export interface Task {
   snoozed_until: string | null;
   /** Kanban next: true on at most one task, enforced by a unique index (3930fe40). */
   is_next: boolean;
+  /** Place on the Kanban's map, "People / Meet". null = not sorted yet (65bd5937). */
+  topic: string | null;
   created_at: string;
   updated_at: string;
 }
