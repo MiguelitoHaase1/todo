@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.haase.card-topics</string>
+  <key>ProgramArguments</key>
+  <array><string>/Users/michaelhaase/AI/Products/todolist/bin/card-topics.sh</string></array>
+  <key>StartInterval</key><integer>60</integer>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>HOME</key><string>/Users/michaelhaase</string>
+    <key>PATH</key><string>/Users/michaelhaase/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StandardOutPath</key><string>/Users/michaelhaase/Library/Logs/card-topics.log</string>
+  <key>StandardErrorPath</key><string>/Users/michaelhaase/Library/Logs/card-topics.log</string>
+</dict></plist>

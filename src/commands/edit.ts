@@ -4,10 +4,12 @@
  * Usage:
  *   td edit <id> [--title "new title"] [-d|--description "new desc"]
  *               [-p|--priority 0-4] [--due YYYY-MM-DD] [--notes "text"]
+ *               [--topic "Area / Topic"]
  *   td update is the same command.
  *
  *   - --notes appends a dated line to the description and keeps what is there.
  *   - Passing an empty string to --description or --due clears the field.
+ *   - --topic is the card's place on the map. Empty: it sorts itself again (bin/card-topics.mjs).
  *   - Fields not provided are left unchanged.
  *   - One task_events row is emitted per changed field.
  */
@@ -22,6 +24,7 @@ interface ParsedArgs {
   priority?: number;
   dueDate?: string;
   notes?: string;
+  topic?: string;
   jsonMode: boolean;
 }
 
@@ -55,6 +58,12 @@ function parseArgs(args: string[]): ParsedArgs {
       out.dueDate = val;
     } else if (arg === "--notes") {
       out.notes = filtered[++i] ?? "";
+    } else if (arg === "--topic") {
+      out.topic = (filtered[++i] ?? "").trim();
+      if (out.topic !== "" && !/^[^/]+ \/ [^/]+$/.test(out.topic)) {
+        console.error(`Invalid topic: ${out.topic} (use "Area / Topic", like "People / Meet")`);
+        process.exit(1);
+      }
     } else if (!arg.startsWith("-") && !out.id) {
       out.id = arg;
     }
@@ -137,7 +146,7 @@ export async function cmdEdit(args: string[]): Promise<void> {
 
   if (!parsed.id) {
     console.error(
-      'Usage: td edit <id> [--title "new"] [-d "desc" | -d ""] [-p 0-4] [--due YYYY-MM-DD | --due ""] [--notes "text"]',
+      'Usage: td edit <id> [--title "new"] [-d "desc" | -d ""] [-p 0-4] [--due YYYY-MM-DD | --due ""] [--notes "text"] [--topic "Area / Topic"]',
     );
     process.exit(1);
   }
@@ -150,8 +159,11 @@ export async function cmdEdit(args: string[]): Promise<void> {
     due_date: parsed.dueDate,
     notes: parsed.notes,
   });
+  // A place on the map, not a change to the work: it gets no event.
+  const moved = parsed.topic !== undefined && (parsed.topic || null) !== task.topic;
+  if (moved) updates.topic = parsed.topic || null;
 
-  if (events.length === 0) {
+  if (events.length === 0 && !moved) {
     if (parsed.jsonMode) {
       console.log(JSON.stringify({ ...task, note: "no fields changed" }, null, 2));
     } else {
@@ -173,7 +185,7 @@ export async function cmdEdit(args: string[]): Promise<void> {
   if (parsed.jsonMode) {
     console.log(JSON.stringify(updated, null, 2));
   } else {
-    const fields = events.map((e) => e.event_type.replace("_changed", "").replace("_set", "")).join(", ");
+    const fields = [...events.map((e) => e.event_type.replace("_changed", "").replace("_set", "")), ...(moved ? ["topic"] : [])].join(", ");
     console.log(`Edited ${shortId(updated.id)}: ${updated.title} (${fields})`);
   }
 }
