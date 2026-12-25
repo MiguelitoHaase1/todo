@@ -10,4 +10,4 @@ Run 2026-12-25. Page source: `day-widget-2026-12-25.html`. Nothing is built yet;
 
 Test day: his calendar for 15 December, seen at 12:50. Double entries merged, the meeting with David left out
 (his own entry says cancelled). The day titles and agenda lines are written examples.
-Data today: `brew_days` has a goal and the events, but no meeting links. The build has to add those.
+Built the same day: he picked the headline. Source `widgets/day`, data from the tool `day_view`. The plan already had call links,
