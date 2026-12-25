@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { planProblems, score, withTasks, type BrewPlan } from "./brew.ts";
 
 const open = ["a", "b", "c"].map((id) => ({ id, title: `Task ${id}`, due_date: "2026-12-23" }));
-const brief = { goal: "Be ready for Christmas", about: "It is the day before Christmas Eve.", left_out: "The rest can wait." };
+const brief = { goal: "Be ready for Christmas", about: "It is the day before Christmas Eve.", left_out: "The rest can wait.", headline: "Last day before Christmas" };
 const problemsOf = (p: BrewPlan) => planProblems(p, open, "2026-12-23");
 const plan = (over: Partial<BrewPlan> = {}): BrewPlan => ({
   brief,

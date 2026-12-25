@@ -14,6 +14,7 @@ custom connectors and Claude Code alike.
 |---|---|---|
 | `td_list` | read | List tasks (filter by status / today / due_date) |
 | `td_show` | read | Task detail with labels and links |
+| `day_view` | read | One day for the iPhone day widget: headline, small line, events with call links |
 | `td_triage_list` | read | Surface overdue/due-tomorrow/stale tasks |
 | `td_morning_context` | read | Today's tasks + escalations + batches for morning planning |
 | `td_plan_tomorrow_context` | read | Today recap + tomorrow + backlog for tomorrow planning |
