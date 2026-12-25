@@ -27,6 +27,7 @@ function mockTask(overrides?: Partial<Task>): Task {
     deferral_count: 0,
     snoozed_until: null,
     is_next: false,
+    topic: null,
     created_at: "2026-04-20T00:00:00Z",
     updated_at: "2026-04-20T00:00:00Z",
     ...overrides,
