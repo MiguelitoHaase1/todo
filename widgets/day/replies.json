@@ -1,0 +1,63 @@
+{
+ "day_view": {
+  "date": "2026-12-25",
+  "headline": "Four good talks, then home with the kids",
+  "line": "Replies in between",
+  "events": [
+   {
+    "title": "Meditate",
+    "short": "Meditate",
+    "start": "2026-12-25T08:00:00.000Z",
+    "end": "2026-12-25T08:20:00.000Z",
+    "place": null,
+    "link": null,
+    "routine": true
+   },
+   {
+    "title": "Tim and Simon, Institute of AI",
+    "short": "Tim",
+    "start": "2026-12-25T08:30:00.000Z",
+    "end": "2026-12-25T09:15:00.000Z",
+    "place": "Rosenv\u00e6ngets All\u00e9 11",
+    "link": null,
+    "routine": false
+   },
+   {
+    "title": "Miguel",
+    "short": "Miguel",
+    "start": "2026-12-25T10:30:00.000Z",
+    "end": "2026-12-25T11:30:00.000Z",
+    "place": null,
+    "link": null,
+    "routine": false
+   },
+   {
+    "title": "Peter Rafn, e-conomic",
+    "short": "Peter",
+    "start": "2026-12-25T14:00:00.000Z",
+    "end": "2026-12-25T15:00:00.000Z",
+    "place": null,
+    "link": "https://meet.google.com/sic-apcy-wzg",
+    "routine": false
+   },
+   {
+    "title": "Metamorphic: Waheed, Louise",
+    "short": "Waheed",
+    "start": "2026-12-25T15:15:00.000Z",
+    "end": "2026-12-25T16:15:00.000Z",
+    "place": null,
+    "link": "https://meet.google.com/wab-xzif-mse",
+    "routine": false
+   },
+   {
+    "title": "Pick up Aya and Anton",
+    "short": "Kids",
+    "start": "2026-12-25T16:30:00.000Z",
+    "end": "2026-12-25T17:30:00.000Z",
+    "place": "Fredsholmvej",
+    "link": null,
+    "routine": false
+   }
+  ]
+ }
+}

@@ -1,0 +1,67 @@
+{
+ "level": 3,
+ "use": "personal",
+ "core": "The day's headline, the calendar events with their times, a tap that opens the call, one small line on the rest of the agenda",
+ "asked": "a title for the day like a front page, meetings small below it, off-white paper, black serif headline, coral accent (he picked this from three drawings)",
+ "theme": false,
+ "build": "meeting",
+ "things": [
+  "front page headline",
+  "column rule",
+  "kicker line",
+  "time column",
+  "date line",
+  "calling card"
+ ],
+ "ideas": [
+  {
+   "name": "The headline",
+   "body": "a serif headline on white paper, a thin black rule, times in columns below",
+   "holds": "headline holds the day, columns hold time and name",
+   "detail": "no picture, no box",
+   "own": false,
+   "ground": "#FFFDF8 #1D1A16 #B24A28, dark #1B1815",
+   "type": "serif",
+   "rows": "time, name, Join at the end",
+   "fit": 5,
+   "calm": false
+  },
+  {
+   "name": "The daylight",
+   "body": "the sun's curve over a dark horizon",
+   "holds": "stretches of the curve are meetings",
+   "detail": "no list",
+   "own": true,
+   "ground": "#16305E #B5607A #FFB067",
+   "type": "default",
+   "rows": "names below the horizon",
+   "fit": 1,
+   "calm": false
+  },
+  {
+   "name": "The blocks",
+   "body": "one color block for each meeting on blue",
+   "holds": "height is length",
+   "detail": "no lines",
+   "own": false,
+   "ground": "#2436D9 #FFE04A #FFB5D3",
+   "type": "default",
+   "rows": "a block with a name",
+   "fit": 1,
+   "calm": false
+  },
+  {
+   "name": "The date rail",
+   "body": "a large date at the left, events right",
+   "holds": "the rail holds the day",
+   "detail": "no headline",
+   "own": false,
+   "ground": "#1942C3 #FFFFFF #15318F",
+   "type": "default",
+   "rows": "title over time",
+   "fit": 1,
+   "calm": true
+  }
+ ],
+ "ownLook": true
+}

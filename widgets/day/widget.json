@@ -1,0 +1,44 @@
+{
+ "skill": "e73a1e9e.8f693502",
+ "harness": "1.1",
+ "name": "My Day",
+ "prompt": "A widget that replaces the Google Calendar one: a snapshot of my day. An overarching title for the day, like the headline of a front page, and the calendar events of the day under it. A tap on an event with an online meeting link opens that meeting. In small type what else is on the agenda for the day, at a higher level: no single to-dos, since another widget shows those. It uses the connector todo.",
+ "look": {
+  "level": 3,
+  "style": "The headline",
+  "idea": "What kind of day it is, then the meetings",
+  "hero": "The day's headline in serif",
+  "archetype": "headline",
+  "palette": "white paper, near-black ink, coral for the next one",
+  "type": "serif headline 20 to 34, rows 13 and 15"
+ },
+ "hosts": [
+  "meet.google.com",
+  "zoom.us",
+  "teams.microsoft.com",
+  "pwa-seven-rosy.vercel.app"
+ ],
+ "location": false,
+ "settings": [],
+ "connector": {
+  "name": "todo",
+  "tools": [
+   "day_view"
+  ],
+  "reads": [
+   "day_view"
+  ]
+ },
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 30
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 30
+  }
+ ]
+}
