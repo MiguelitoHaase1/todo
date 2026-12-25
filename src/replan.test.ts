@@ -5,7 +5,7 @@ import type { Answer, BrewSlot } from "./brew.ts";
 
 const open = ["a", "b", "c"].map((id) => ({ id, title: `Task ${id}`, due_date: "2026-12-23" }));
 const slot = (start: string, end: string, id: string, main = false): BrewSlot => ({ start, end, main, options: [{ task_id: id, why: "Because." }] });
-const brief = { goal: "A calm day", about: "Nothing is booked but lunch.", left_out: "The rest can wait." };
+const brief = { goal: "A calm day", about: "Nothing is booked but lunch.", left_out: "The rest can wait.", headline: "A calm day" };
 const now: Current = { planned_at: "x", brief, events: [{ title: "Lunch", start: "12:00", end: "13:00", kind: "fixed" }], slots: [slot("09:00", "10:00", "z", true), slot("10:00", "11:00", "a")] };
 const good: Proposal = { reply: "Moved it.", brief, slots: [slot("14:00", "15:00", "a", true)] };
 

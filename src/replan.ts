@@ -72,7 +72,7 @@ He dictates, so names can be misspelt: match them to the tasks by sense. His wor
 
 The rules:
 - slots: four at most, fewer is fine, none when he wants the day free. Each sits in a gap between the events and overlaps nothing.${from ? ` It is ${from} now: every slot starts later than that.` : ""}
-- brief: the top of his page. "goal" is the most important thing that day, as a goal for the day and not the title of a task, 90 characters at most. "about" is two to four short sentences on what kind of day it is, 450 at most. "left_out" says why the rest of what is due isn't in the plan, 300 at most, null when everything is in. Keep what still holds from the plan now, change what his words change. Facts only from what you see here.
+- brief: the top of his page. "goal" is the most important thing that day, as a goal for the day and not the title of a task, 90 characters at most. "about" is two to four short sentences on what kind of day it is, 450 at most. "left_out" says why the rest of what is due isn't in the plan, 300 at most, null when everything is in. "headline" is the title of the day on his iPhone, as a front page would put it ("Four good talks, then the kids"), 44 characters at most. "line" is what fills the time around the meetings ("Replies in between"), 36 at most, never a task title, null when there is nothing. Keep what still holds from the plan now, change what his words change. Facts only from what you see here.
 - Never write P0 to P4 anywhere. Say why something matters instead.
 - exactly one slot is "main": the task that does most for the goal.
 - options: two or three per slot when the list has them, best first. A task is used once in the whole plan. Only task ids from the list.
@@ -93,7 +93,7 @@ ${JSON.stringify(context)}
 </context>
 
 Answer with one JSON object and nothing else:
-{"reply": "…", "brief": {"goal": "…", "about": "…", "left_out": "…"}, "slots": [{"start": "HH:MM", "end": "HH:MM", "main": true, "options": [{"task_id": "…", "why": "…"}]}], "busy": [{"title": "…", "start": "HH:MM", "end": "HH:MM"}], "not_happening": ["…"], "lesson": {"lesson": "…", "evidence": "…"}}`;
+{"reply": "…", "brief": {"goal": "…", "about": "…", "left_out": "…", "headline": "…", "line": "…"}, "slots": [{"start": "HH:MM", "end": "HH:MM", "main": true, "options": [{"task_id": "…", "why": "…"}]}], "busy": [{"title": "…", "start": "HH:MM", "end": "HH:MM"}], "not_happening": ["…"], "lesson": {"lesson": "…", "evidence": "…"}}`;
 }
 
 /** Claude Code with its extras switched off (vault rules: "Calling claude -p from a script"). The prompt goes in by stdin. */

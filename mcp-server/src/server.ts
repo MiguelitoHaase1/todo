@@ -10,6 +10,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerListTool } from "./tools/list.js";
 import { registerTopTool } from "./tools/top.js";
+import { registerDayTool } from "./tools/day.js";
 import { registerSessionsTool } from "./tools/sessions.js";
 import { registerAddTool } from "./tools/add.js";
 import { registerDoneTool } from "./tools/done.js";
@@ -33,6 +34,7 @@ export function buildServer(): McpServer {
   // Read-only tools
   registerListTool(server);
   registerTopTool(server);
+  registerDayTool(server);
   registerSessionsTool(server);
   registerShowTool(server);
   registerTriageListTool(server);

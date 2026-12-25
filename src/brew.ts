@@ -11,6 +11,8 @@ export interface BrewEvent {
   kind: "fixed" | "routine";
   place?: string;
   link?: string;
+  /** One word for the iPhone widget: "Peter". */
+  short?: string;
 }
 export interface BrewOption {
   task_id: string;
@@ -33,6 +35,10 @@ export interface BrewBrief {
   about: string;
   /** Why the rest of what is due isn't in the plan. */
   left_out?: string | null;
+  /** The day as a front page would put it, for the iPhone widget. */
+  headline?: string;
+  /** What fills the time around the meetings, in a few words. Never a task title. */
+  line?: string | null;
 }
 export interface BrewPlan {
   brief: BrewBrief;
@@ -78,14 +84,18 @@ export function planProblems(plan: BrewPlan, open: OpenTask[], date: string): st
     if ((a.slot || b.slot) && a.start < b.end && b.start < a.end) out.push(`${a.name} overlaps ${b.name}`);
   }));
 
-  const { goal, about, left_out } = plan.brief ?? {};
+  for (const e of plan.events) if (e.short && e.short.length > 11) out.push(`event "${e.title}": short is one word of 11 letters at most`);
+
+  const { goal, about, left_out, headline, line } = plan.brief ?? {};
   if (!goal?.trim() || goal.length > 90) out.push("brief.goal: the most important thing today, 90 characters at most");
   if (!about?.trim() || about.length > 450) out.push("brief.about: what kind of day it is, 450 characters at most");
+  if (!headline?.trim() || headline.length > 44) out.push("brief.headline: the day as a front page would put it, 44 characters at most");
+  if (line && line.length > 36) out.push("brief.line: 36 characters at most");
   const planned = new Set(plan.slots.map((s) => s.options[0]?.task_id));
   const waiting = open.filter((t) => t.due_date && t.due_date <= date && !planned.has(t.id));
   if (waiting.length && !left_out?.trim()) out.push(`brief.left_out: ${waiting.length} due tasks aren't in the plan, say why`);
   if (left_out && left_out.length > 300) out.push("brief.left_out: 300 characters at most");
-  const words = [goal, about, left_out, ...plan.slots.flatMap((s) => s.options.map((o) => o.why))];
+  const words = [goal, about, left_out, headline, line, ...plan.slots.flatMap((s) => s.options.map((o) => o.why))];
   for (const w of words) if (w && NAMES_A_P.test(w)) out.push(`"${w}": no P-number (P0 to P4), say why it matters instead`);
 
   if (plan.slots.length > MAX_SLOTS) out.push(`${plan.slots.length} slots, ${MAX_SLOTS} is the most`);

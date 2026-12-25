@@ -28,6 +28,8 @@ const MANIFEST = [
   { src: "src/format.ts",           dest: "format.ts" },
   { src: "src/deferral.ts",         dest: "deferral.ts" },
   { src: "src/batch.ts",            dest: "batch.ts" },
+  { src: "src/brew.ts",             dest: "brew.ts" },
+  { src: "src/day-widget.ts",       dest: "day-widget.ts" },
   { src: "src/commands/triage.ts",  dest: "triage.ts" },
 ];
 
