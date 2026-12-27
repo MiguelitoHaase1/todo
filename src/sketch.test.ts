@@ -30,6 +30,11 @@ suite("reading a sketch", () => {
     assert.deepEqual([got.from, got.to, got.guessed_ends], [b.id, a.id, true]);
   });
 
+  it("never guesses that an arrow goes from a thing to itself", () => {
+    const got = readItems([el("text", 0, 0, 100, 40, { text: "a" }), el("arrow", 105, 20, 25, 0, { points: [[0, 0], [25, 0]] })]).find((i) => i.kind === "arrow")!;
+    assert.deepEqual([!!got.from, got.to], [true, undefined]);
+  });
+
   it("strokes that lie together are one piece of handwriting, a circle around them is a shape", () => {
     const ring = stroke(-50, -50, Array.from({ length: 30 }, (_, i) => [150 + 150 * Math.cos(i / 4.7), 150 + 150 * Math.sin(i / 4.7)] as [number, number]));
     const items = readItems([stroke(60, 60), stroke(80, 60), stroke(900, 60), ring]);
@@ -92,15 +97,23 @@ suite("an agent's note", () => {
 });
 
 suite("telling an agent there is a sketch", () => {
-  const row = { items: 3, rev: 5, png_rev: 4, updated_by: "PA", updated_at: "now" };
-  it("says how to look, and that the picture is behind", async () => {
-    const info = await sketchInfo("t1", (async () => [row]) as never);
+  const tab = { id: "t1", name: "Sketch", items: 3, updated_by: "Michael", updated_at: "2026-12-27T10:00:00Z" };
+  const db = (tabs: unknown[], open: unknown[]) => (async (table: string) => (table === "sketch_tabs" ? tabs : open)) as never;
+  it("says how to look, and that a continuation belongs in the drawing", async () => {
+    const info = await sketchInfo("t1", db([tab], []));
     assert.ok(info && !("warning" in info));
-    assert.equal(info.picture_is_behind, true);
     assert.match(info.look, /td sketch t1/);
+    assert.match(info.look, /not in a separate document/);
+    assert.equal(info.proposal, undefined);
+  });
+  it("says that he asked for changes, in his words", async () => {
+    const info = await sketchInfo("t1", db([tab], [{ id: "p", agent: "PA", asked_at: "now", feedback: "Rounder" }]));
+    assert.ok(info && !("warning" in info));
+    assert.deepEqual(info.proposal, { id: "p", by: "PA", state: "he asked for changes: make a new round", his_words: "Rounder" });
   });
   it("is null without one, and a warning when it can't tell", async () => {
-    assert.equal(await sketchInfo("t1", (async () => []) as never), null);
+    assert.equal(await sketchInfo("t1", db([], [])), null);
+    assert.equal(await sketchInfo("t1", db([{ ...tab, items: 0 }], [])), null);
     assert.deepEqual(await sketchInfo("t1", (async () => { throw new Error("down"); }) as never), { warning: "Couldn't see whether this card has a sketch: down" });
   });
 });

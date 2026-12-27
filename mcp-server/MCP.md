@@ -119,8 +119,20 @@ Returns the task plus `labels: string[]` and `links: { id, title, linkType, dire
 
 #### `td_sketch`
 The drawing on a card: the picture, and `text` with each item's id, words, what it is inside of and what arrows
-connect. Handwriting is only readable in the picture. `picture_is_behind` true: something changed after the picture
-was made. Only his browser can make a new one, the next time the sketch is open. `text` is always current.
+connect. Handwriting is only readable in the picture. A drawing can have tabs: `tab` picks one. If a suggestion of
+yours is open, the text says so. When his browser's picture is missing or older than the drawing, the server draws one.
+
+#### `td_sketch_propose`
+To continue, finish or improve his drawing: put the suggestion in it, not in a separate document. It lies on top in
+violet until he accepts or rejects it, whole or part by part. `say` is one line for him, `shapes` a list of simple
+shapes: `box`, `diamond`, `circle`, `text`, `arrow` (`["from","to"]`), `line`, `pen`, and `change` or `remove` with the
+id of one of his items. Place them with `below`, `right_of`, `above`, `left_of` or `inside` a name or id. `tab` for an
+existing tab, `new_tab` to suggest one. First `try_only: true`: nothing is saved and you get the picture. A new
+suggestion on the same tab takes the place of the open one; what he already accepted stays.
+
+#### `td_sketch_proposal`
+What he did with it: each part accepted, rejected or open, and what he wants different in his own words.
+On the CLI: `td sketch propose <id> shapes.json --try`, `td sketch proposal <id>`; `td sketch help` lists every shape.
 
 #### `td_sketch_note`
 Pins a violet, signed note on it: `say`, `kind` (`note` or `question`), and `near` an item or `x`,`y`. With `change` it
