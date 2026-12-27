@@ -335,7 +335,7 @@ export interface SketchInfo {
 
 const infoOf = (taskId: string, r: Pick<SketchRow, "items" | "rev" | "png_rev" | "updated_by" | "updated_at">): SketchInfo => ({
   items: r.items, updated_by: r.updated_by, updated_at: r.updated_at, picture_is_behind: r.png_rev < r.rev,
-  look: `Michael drew on this card, so read it before you start: td sketch ${taskId} (or the td_sketch tool)`,
+  look: `There is a drawing on this card. Read it before you start: td sketch ${taskId} (or the td_sketch tool)`,
 });
 
 /** Whether a card has a sketch, for td show and td work. Never in the way of the card itself. */
