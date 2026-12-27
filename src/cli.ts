@@ -20,6 +20,7 @@ import { cmdGroom } from "./commands/groom.ts";
 import { cmdLink } from "./commands/link.ts";
 import { cmdUnlink } from "./commands/unlink.ts";
 import { BREW_USAGE, cmdBrew } from "./commands/brew.ts";
+import { SKETCH_USAGE, cmdSketch } from "./commands/sketch.ts";
 import { AGENT_USAGE, cmdAgent } from "./commands/agent.ts";
 
 const USAGE = `td — headless brain task CLI
@@ -39,6 +40,7 @@ Commands:
 
 For agents:
 ${AGENT_USAGE}
+${SKETCH_USAGE}
 ${BREW_USAGE}
 
 Flags:
@@ -95,6 +97,9 @@ async function main() {
     case "offer":
     case "inbox":
       await cmdAgent(command, rest);
+      break;
+    case "sketch":
+      await cmdSketch(rest);
       break;
     case "brew":
       await cmdBrew(rest);

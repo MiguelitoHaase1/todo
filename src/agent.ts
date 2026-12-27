@@ -5,6 +5,7 @@
  * of change he keeps undoing turns into a suggestion) live in the database.
  */
 
+import { sketchInfo } from "./sketch.ts";
 import { resolveTaskOrThrow, sbInsert, sbRpc, sbSelect } from "./supabase.ts";
 
 export interface WorkLink {
@@ -199,7 +200,7 @@ export async function logWork(input: {
   task?: string;
   links?: WorkLink[];
   ready?: boolean;
-} & Strand): Promise<AgentAction & { learned?: Learned | { warning: string } }> {
+} & Strand): Promise<AgentAction & { learned?: Learned | { warning: string }; sketch?: Awaited<ReturnType<typeof sketchInfo>> }> {
   const strand = strandFor(input);
   const taskId = await fullId(input.task);
   const row = await sbRpc<AgentAction>("agent_log_work", {
@@ -211,7 +212,9 @@ export async function logWork(input: {
   });
   const placed = await onStrand(row, strand);
   // At the start of the work it still helps. When it's ready it's too late.
-  return input.ready ? placed : { ...placed, learned: await learnedFor(taskId, input.agent) };
+  if (input.ready) return placed;
+  const [learned, sketch] = await Promise.all([learnedFor(taskId, input.agent), sketchInfo(taskId)]);
+  return { ...placed, learned, ...(sketch && { sketch }) };
 }
 
 /** Undo or reject on Michael's word. Accepting is his alone, on the board. */

@@ -17,6 +17,7 @@ import { registerDoneTool } from "./tools/done.js";
 import { registerDropTool } from "./tools/drop.js";
 import { registerEditTool } from "./tools/edit.js";
 import { registerShowTool } from "./tools/show.js";
+import { registerSketchTools } from "./tools/sketch.js";
 import { registerLinkTool } from "./tools/link.js";
 import { registerUnlinkTool } from "./tools/unlink.js";
 import { registerTriageListTool } from "./tools/triage-list.js";
@@ -52,6 +53,7 @@ export function buildServer(): McpServer {
 
   // Acting on the board for Michael, with undo
   registerAgentTools(server);
+  registerSketchTools(server);
 
   return server;
 }
