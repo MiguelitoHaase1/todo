@@ -115,6 +115,17 @@ One task with its labels and links.
 | `id` | string | Required. |
 
 Returns the task plus `labels: string[]` and `links: { id, title, linkType, direction }[]`.
+`sketch` is null, or says that he drew on the card: read it with `td_sketch` before you start.
+
+#### `td_sketch`
+The drawing on a card: the picture, and `text` with each item's id, words, what it is inside of and what arrows
+connect. Handwriting is only readable in the picture. `picture_is_behind` true: something changed after the picture
+was made. Only his browser can make a new one, the next time the sketch is open. `text` is always current.
+
+#### `td_sketch_note`
+Pins a violet, signed note on it: `say`, `kind` (`note` or `question`), and `near` an item or `x`,`y`. With `change` it
+moves or rewords an agent's note. The database (`sketch_save`) refuses any change to what Michael drew, wrote in or
+removed. On the CLI: `td sketch <id>`, `td sketch add`, `td sketch change`.
 
 #### `td_triage_list`
 Open tasks that need a decision: overdue, due tomorrow, or stale. Stale means P3 or P4, no due

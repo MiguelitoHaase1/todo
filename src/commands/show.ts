@@ -1,5 +1,6 @@
 import { cardActions, learnedFor } from "../agent.ts";
 import { cardFiles, resolveTask, sbSelect, linkDirection, type Task, type TaskLabel, type TaskLink, type LinkType } from "../supabase.ts";
+import { sketchInfo } from "../sketch.ts";
 import { formatTaskDetail, shortId } from "../format.ts";
 
 interface LinkedTask {
@@ -47,7 +48,7 @@ export async function cmdShow(args: string[]): Promise<void> {
 
   const task = await resolveTask(id);
 
-  const [labelNames, linkedTasks, files, agentActions, learned] = await Promise.all([
+  const [labelNames, linkedTasks, files, agentActions, learned, sketch] = await Promise.all([
     sbSelect<TaskLabel>(
       "task_labels",
       `task_id=eq.${task.id}&select=label_id,labels(name,label_type)`,
@@ -60,10 +61,11 @@ export async function cmdShow(args: string[]): Promise<void> {
     cardFiles(task.id),
     cardActions(task.id),
     jsonMode ? learnedFor(task.id, null) : null, // agents read the JSON
+    sketchInfo(task.id),
   ]);
 
   if (jsonMode) {
-    console.log(JSON.stringify({ ...task, labels: labelNames, links: linkedTasks, files, agent_actions: agentActions, learned }, null, 2));
+    console.log(JSON.stringify({ sketch, ...task, labels: labelNames, links: linkedTasks, files, agent_actions: agentActions, learned }, null, 2));
   } else {
     let output = formatTaskDetail(task, labelNames);
     if (linkedTasks.length > 0) {
@@ -76,6 +78,7 @@ export async function cmdShow(args: string[]): Promise<void> {
       output += "\n\n  Files:";
       for (const f of files) output += `\n    ${f.filename}${f.url ? `\n      ${f.url}` : ""}`;
     }
+    if (sketch) output += `\n\n  Sketch:\n    ${"warning" in sketch ? sketch.warning : `${sketch.items} item(s), last changed by ${sketch.updated_by}. Look: td sketch ${task.id}`}`;
     console.log(output);
   }
 }
