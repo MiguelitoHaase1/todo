@@ -38,6 +38,10 @@ suite("shapes an agent proposes", () => {
     assert.ok(wrapTo("one two three", 60, 20).includes("\n"));
   });
 
+  it("says so when it doesn't know a word, instead of leaving it out", () => {
+    assert.throws(() => compile([{ box: "A", x: 1, y: 2 } as never], his, "PA"), /no "x".*at: \[x, y\]/);
+  });
+
   it("writes as big as the words it goes next to", () => {
     const small = [...his, el("small-text", "text", 900, 0, 60, 20, { text: "tiny", fontSize: 13, fontFamily: 5, containerId: null })];
     assert.equal(compile([{ text: "also tiny", below: "small-text" }], small, "PA").parts[0]!.elements![0]!.fontSize, 13);

@@ -36,6 +36,8 @@ export interface Shape extends Sides {
   fill?: string;
 }
 
+const FIELDS = ["name", "box", "diamond", "circle", "text", "arrow", "via", "pen", "line", "change", "move", "remove", "at", "right_of", "left_of", "above", "below", "inside", "gap", "width", "height", "size", "color", "fill"];
+
 export interface Anchor { id: string; box: Box }
 export interface Part {
   key: string;
@@ -139,6 +141,10 @@ export interface Compiled { parts: Part[]; warnings: string[] }
 /** `elements`: the tab as it is now. Throws, in words an agent can act on, when a shape makes no sense. */
 export function compile(shapes: Shape[], elements: El[], agent: string): Compiled {
   if (!Array.isArray(shapes) || !shapes.length) throw new Error('"shapes" is a list with at least one shape.');
+  shapes.forEach((s, i) => {
+    const odd = Object.keys(s ?? {}).filter((k) => !FIELDS.includes(k));
+    if (odd.length) throw new Error(`Shape ${i + 1}: there is no "${odd[0]}".${odd[0] === "x" || odd[0] === "y" ? " A place is at: [x, y]." : ""} It can have ${FIELDS.join(", ")}.`);
+  });
   if (shapes.length > 80) throw new Error("80 shapes at most. A proposal he can judge at a glance is much smaller.");
   const items = readItems(elements), byId = new Map(elements.map((e) => [e.id, e]));
   const warnings: string[] = [], parts: Part[] = [], named = new Map<string, Thing>(), taken: Thing[] = [];
