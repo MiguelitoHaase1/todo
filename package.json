@@ -13,7 +13,9 @@
     "test": "tsx --test src/*.test.ts src/**/*.test.ts",
     "build": "tsc"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  },
   "devDependencies": {
     "typescript": "^5.7.0",
     "tsx": "^4.19.0",

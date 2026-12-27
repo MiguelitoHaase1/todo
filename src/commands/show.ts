@@ -78,7 +78,7 @@ export async function cmdShow(args: string[]): Promise<void> {
       output += "\n\n  Files:";
       for (const f of files) output += `\n    ${f.filename}${f.url ? `\n      ${f.url}` : ""}`;
     }
-    if (sketch) output += `\n\n  Sketch:\n    ${"warning" in sketch ? sketch.warning : `${sketch.items} item(s), last changed by ${sketch.updated_by}. Look: td sketch ${task.id}`}`;
+    if (sketch) output += `\n\n  Sketch:\n    ${"warning" in sketch ? sketch.warning : `${sketch.items} item(s)${sketch.tabs.length > 1 ? ` on ${sketch.tabs.length} tabs` : ""}, last changed by ${sketch.updated_by}. Look: td sketch ${task.id}${sketch.proposal ? `\n    Suggestion from ${sketch.proposal.by}: ${sketch.proposal.state}` : ""}`}`;
     console.log(output);
   }
 }

@@ -1,11 +1,11 @@
 /**
  * The drawing board on a card. He draws in the browser (pwa/sketch/), agents
- * read it and pin notes on it, from the `td` CLI and the MCP server. The
- * merging, and the rule that agents only touch what agents drew, live in the
- * database: supabase/migrations/20261227120000_task_sketches.sql.
+ * read it, pin notes on it and propose changes, from the `td` CLI and the MCP
+ * server. This file reads a drawing and makes notes. Proposals: sketch-shapes.ts
+ * (what an agent writes), sketch-picture.ts, and sketch-tabs.ts (the database).
  */
 
-import { sbRpc, sbSelect } from "./supabase.ts";
+import { sbSelect } from "./supabase.ts";
 
 /** An Excalidraw element. Only what is used here. */
 export interface El {
@@ -31,24 +31,13 @@ export interface El {
   startArrowhead?: string | null;
   endArrowhead?: string | null;
   link?: string | null;
-  customData?: { agent?: string; was_agent?: string; kind?: NoteKind } | null;
+  customData?: { agent?: string; was_agent?: string; from?: string; kind?: NoteKind } | null;
   [k: string]: unknown;
 }
 
 export type NoteKind = "note" | "question";
 export interface Box { x: number; y: number; width: number; height: number }
 export interface PngBox { x: number; y: number; scale: number }
-
-interface SketchRow {
-  elements: El[];
-  items: number;
-  rev: number;
-  png: string | null;
-  png_rev: number;
-  png_box: PngBox | null;
-  updated_by: string;
-  updated_at: string;
-}
 
 // ── What is on it ─────────────────────────────────────────────────────────
 
@@ -78,20 +67,20 @@ const boxOf = (e: Box): Box => ({
   x: Math.min(e.x, e.x + e.width), y: Math.min(e.y, e.y + e.height), width: Math.abs(e.width), height: Math.abs(e.height),
 });
 /** Lines and pen strokes can run left of or above the point where they began. */
-function elBox(e: El): Box {
+export function elBox(e: El): Box {
   if (!e.points?.length) return boxOf(e);
   const xs = e.points.map((p) => p[0]), ys = e.points.map((p) => p[1]);
   const x = min(xs), y = min(ys);
   return { x: e.x + x, y: e.y + y, width: max(xs) - x, height: max(ys) - y };
 }
 // Not Math.min(...xs): a long stroke has more points than a call takes arguments.
-const min = (xs: number[]) => xs.reduce((a, b) => (b < a ? b : a), Infinity);
-const max = (xs: number[]) => xs.reduce((a, b) => (b > a ? b : a), -Infinity);
+export const min = (xs: number[]) => xs.reduce((a, b) => (b < a ? b : a), Infinity);
+export const max = (xs: number[]) => xs.reduce((a, b) => (b > a ? b : a), -Infinity);
 export function around(boxes: Box[]): Box {
   const x = min(boxes.map((b) => b.x)), y = min(boxes.map((b) => b.y));
   return { x, y, width: max(boxes.map((b) => b.x + b.width)) - x, height: max(boxes.map((b) => b.y + b.height)) - y };
 }
-const near = (a: Box, b: Box, gap: number) =>
+export const near = (a: Box, b: Box, gap: number) =>
   a.x - gap < b.x + b.width && b.x - gap < a.x + a.width && a.y - gap < b.y + b.height && b.y - gap < a.y + a.height;
 const area = (b: Box) => b.width * b.height;
 function holds(outer: Box, inner: Box): boolean {
@@ -122,8 +111,8 @@ function inkPiles(strokes: El[]): El[][] {
   return piles;
 }
 
-const agentOf = (e: El) => e.customData?.agent || null;
-const byWhom = (e: El) => agentOf(e) ?? (e.customData?.was_agent ? `Michael, on a note from ${e.customData.was_agent}` : "Michael");
+export const agentOf = (e: El) => e.customData?.agent || null;
+const byWhom = (e: El) => agentOf(e) ?? (e.customData?.was_agent ? `Michael, on a note from ${e.customData.was_agent}` : e.customData?.from ? `${e.customData.from}, accepted by Michael` : "Michael");
 
 export function readItems(elements: El[]): Item[] {
   const live = elements.filter((e) => !e.isDeleted);
@@ -162,15 +151,15 @@ export function readItems(elements: El[]): Item[] {
     if (group) groups.set(group, [...(groups.get(group) ?? []), item]);
     if (e.type === "arrow" || e.type === "line") {
       const points = e.points ?? [];
-      const end = (binding: El["startBinding"], p?: [number, number]): { id?: string; guess: boolean } => {
+      const end = (binding: El["startBinding"], p?: [number, number], not?: string): { id?: string; guess: boolean } => {
         const bound = binding && itemOf.get(binding.elementId);
         if (bound) return { id: bound.id, guess: false };
         if (!p || e.type === "line") return { guess: false };
         const at = { x: e.x + p[0], y: e.y + p[1], width: 0, height: 0 };
-        const close = items.filter((i) => i !== item && i.kind !== "arrow" && i.kind !== "line" && near(at, i.box, 40)).sort((a, b) => area(a.box) - area(b.box))[0];
+        const close = items.filter((i) => i !== item && i.id !== not && i.kind !== "arrow" && i.kind !== "line" && near(at, i.box, 40)).sort((a, b) => area(a.box) - area(b.box))[0];
         return { id: close?.id, guess: !!close };
       };
-      let from = end(e.startBinding, points[0]), to = end(e.endBinding, points.at(-1));
+      let from = end(e.startBinding, points[0], e.endBinding?.elementId), to = end(e.endBinding, points.at(-1), from.id); // never from a thing to itself
       if (e.startArrowhead && !e.endArrowhead) [from, to] = [to, from]; // it points the other way
       if (from.id) item.from = from.id;
       if (to.id) item.to = to.id;
@@ -268,8 +257,8 @@ export function placeNote(size: { width: number; height: number }, taken: Box[],
   return placeNote(size, taken);
 }
 
-const dice = () => Math.floor(Math.random() * 2 ** 31);
-const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 20);
+export const dice = () => Math.floor(Math.random() * 2 ** 31);
+export const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 20);
 /** Later in Excalidraw's order than all there is: a key with a letter added sorts right after it. */
 function topIndex(elements: El[]): string {
   const last = elements.map((e) => e.index).filter((i): i is string => !!i).reduce((a, b) => (b > a ? b : a), "");
@@ -322,71 +311,41 @@ export function changeNote(elements: El[], id: string, input: Omit<NoteInput, "s
   }));
 }
 
-// ── Reading and saving ────────────────────────────────────────────────────
+// ── Whether there is one ──────────────────────────────────────────────────
 
 export interface SketchInfo {
   items: number;
+  tabs: string[];
   updated_by: string;
   updated_at: string;
-  /** The picture was made before the last change. Only his browser can make a new one. */
-  picture_is_behind: boolean;
+  /** A suggestion he hasn't finished answering. */
+  proposal?: { id: string; by: string; state: string; his_words?: string };
   look: string;
 }
 
-const infoOf = (taskId: string, r: Pick<SketchRow, "items" | "rev" | "png_rev" | "updated_by" | "updated_at">): SketchInfo => ({
-  items: r.items, updated_by: r.updated_by, updated_at: r.updated_at, picture_is_behind: r.png_rev < r.rev,
-  look: `There is a drawing on this card. Read it before you start: td sketch ${taskId} (or the td_sketch tool)`,
-});
+type TabRow = { id: string; name: string; items: number; updated_by: string; updated_at: string };
+type OpenProposal = { id: string; agent: string; asked_at: string | null; feedback: string | null };
 
-/** Whether a card has a sketch, for td show and td work. Never in the way of the card itself. */
+export const stateOf = (p: { status: string; asked_at: string | null }): string =>
+  p.status === "open" ? (p.asked_at ? "he asked for changes: make a new round" : "waiting for Michael") : p.status === "replaced" ? "replaced by a newer round" : p.status === "accepted" ? "answered, he accepted at least part of it" : "rejected";
+
+/** For td show and td work. Never in the way of the card itself. */
 export async function sketchInfo(taskId: string | null, select: typeof sbSelect = sbSelect): Promise<SketchInfo | { warning: string } | null> {
   if (!taskId) return null;
   try {
-    const [row] = await select<SketchRow>("task_sketches", `task_id=eq.${taskId}&items=gt.0`, undefined, "items,rev,png_rev,updated_by,updated_at");
-    return row ? infoOf(taskId, row) : null;
+    const [tabs, open] = await Promise.all([
+      select<TabRow>("sketch_tabs", `task_id=eq.${taskId}&hidden_at=is.null`, "place.asc", "id,name,items,updated_by,updated_at"),
+      select<OpenProposal>("task_sketch_proposals", `task_id=eq.${taskId}&status=eq.open`, "created_at.desc", "id,agent,asked_at,feedback"),
+    ]);
+    const items = tabs.reduce((n, t) => n + t.items, 0), last = [...tabs].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0], [p] = open;
+    if (!last || (!items && !p)) return null;
+    return {
+      items, tabs: tabs.map((t) => t.name), updated_by: last.updated_by, updated_at: last.updated_at,
+      ...(p && { proposal: { id: p.id, by: p.agent, state: stateOf({ ...p, status: "open" }), ...(p.feedback && { his_words: p.feedback }) } }),
+      look: `There is a drawing on this card. Read it before you start: td sketch ${taskId} (or the td_sketch tool). `
+        + "Is the work to continue, finish or improve it? Then propose that in the drawing itself (td sketch propose, td_sketch_propose), not in a separate document.",
+    };
   } catch (err) {
     return { warning: `Couldn't see whether this card has a sketch: ${err instanceof Error ? err.message : String(err)}` };
   }
-}
-
-export interface Sketch extends Omit<SketchInfo, "look"> {
-  task_id: string;
-  text: string;
-  list: Omit<Item, "ids">[];
-  /** Turns a pixel in the picture into a place on the drawing. */
-  picture_scale: string | null;
-  png: string | null;
-}
-
-export async function readSketch(taskId: string): Promise<Sketch | null> {
-  const [row] = await sbSelect<SketchRow>("task_sketches", `task_id=eq.${taskId}&items=gt.0`);
-  if (!row) return null;
-  const { look: _, ...info } = infoOf(taskId, row);
-  const items = readItems(row.elements), b = row.png_box;
-  return {
-    task_id: taskId, ...info, text: describe(items), list: items.map(({ ids: _ids, ...i }) => i), png: row.png,
-    picture_scale: row.png && b ? `drawing x = ${Math.round(b.x)} + pixel x / ${+b.scale.toFixed(3)}, drawing y = ${Math.round(b.y)} + pixel y / ${+b.scale.toFixed(3)}` : null,
-  };
-}
-
-export interface Saved { note_id: string; task_id: string; x: number; y: number; picture: string }
-
-async function save(taskId: string, elements: El[], agent: string): Promise<Saved> {
-  const { lost } = await sbRpc<{ lost: string[] }>("sketch_save", { p_task_id: taskId, p_elements: elements, p_agent: agent });
-  if (lost.length) throw new Error("Someone changed that note at the same moment, so yours wasn't saved. Read the sketch again and retry.");
-  const box = around(elements.map(elBox));
-  return {
-    note_id: elements.find((e) => e.type === "text")!.id, task_id: taskId, x: Math.round(box.x), y: Math.round(box.y),
-    picture: "The picture doesn't show this yet. It is made again the next time he opens the sketch.",
-  };
-}
-
-const elementsOn = async (taskId: string) => (await sbSelect<{ elements: El[] }>("task_sketches", `task_id=eq.${taskId}`, undefined, "elements"))[0]?.elements ?? [];
-
-export async function addNote(taskId: string, input: NoteInput): Promise<Saved> {
-  return save(taskId, makeNote(await elementsOn(taskId), input), input.agent);
-}
-
-export async function editNote(taskId: string, noteId: string, input: Omit<NoteInput, "say"> & { say?: string }): Promise<Saved> {
-  return save(taskId, changeNote(await elementsOn(taskId), noteId, input), input.agent);
 }
