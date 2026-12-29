@@ -43,14 +43,19 @@ ${cards.map((c, i) => `${i + 1}. ${c.title.slice(0, 200)}`).join("\n")}
 Answer with JSON only, every number once: {"1": "Area / Topic"}`;
 }
 
-/** [id, topic] per card. What it left out or made up goes under Other: he can move it, and we don't ask again. */
-export function readAnswer(text, cards) {
+/** The JSON in what the model said, code fence or not. */
+export function jsonIn(text) {
   const json = /\{[\s\S]*\}/.exec(text)?.[0];
   if (!json) throw new Error(`no JSON in the answer: ${text.slice(0, 120)}`);
-  const said = JSON.parse(json);
+  return JSON.parse(json);
+}
+
+/** [id, topic] per card. What it left out or made up goes under Other: he can move it, and we don't ask again. */
+export function readAnswer(text, cards) {
+  const said = jsonIn(text);
   const fits = (t) => typeof t === "string" && t.length <= 40 && t.split(" / ").length === 2 && AREAS.includes(t.split(" / ")[0]) && t.split(" / ")[1].trim() !== "";
   const rows = cards.map((c, i) => [c.id, fits(said[i + 1]) ? said[i + 1] : null]);
-  if (!rows.some(([, topic]) => topic)) throw new Error(`nothing usable in the answer: ${json.slice(0, 120)}`);
+  if (!rows.some(([, topic]) => topic)) throw new Error(`nothing usable in the answer: ${text.slice(0, 120)}`);
   return rows.map(([id, topic]) => [id, topic ?? LOOSE]);
 }
 

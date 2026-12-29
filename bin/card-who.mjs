@@ -2,17 +2,18 @@
 /**
  * Who does each new card: him, an agent first and then him, or an agent alone (fe10ca3e).
  *
- * Runs every minute from card-topics.sh, after the place on the map. It only fills in empty ones, so
+ * Runs every minute from card-topics.sh, beside the place on the map. It only fills in empty ones, so
  * what he picked on the card stays. The ones he picked go along as examples. Sonnet, not Haiku: on his
  * 34 cards of 2026-12-29 Haiku gave his own proposals and a holiday to the wrong one.
  */
-import { existsSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { askClaude, database, REST } from "./card-topics.mjs";
+import { askClaude, database, jsonIn, REST } from "./card-topics.mjs";
 
 const FAILED = join(tmpdir(), "card-who.failed");
+const SKIPPED = join(tmpdir(), "card-who.skipped"); // cards it gave no answer for: they rest, the others go on
 const KINDS = ["me", "prep", "ai"];
 const BATCH = 40;
 
@@ -36,29 +37,38 @@ Answer with JSON only, every number once: {"1": "me"}`;
 
 /** [id, who] per card it answered well. The rest is asked again: no colour beats a made-up one. */
 export function readWho(text, cards) {
-  const json = /\{[\s\S]*\}/.exec(text)?.[0];
-  if (!json) throw new Error(`no JSON in the answer: ${text.slice(0, 120)}`);
-  const said = JSON.parse(json);
+  const said = jsonIn(text);
   const rows = cards.map((c, i) => [c.id, said[i + 1]]).filter(([, who]) => KINDS.includes(who));
-  if (!rows.length) throw new Error(`nothing usable in the answer: ${json.slice(0, 120)}`);
+  if (!rows.length) throw new Error(`nothing usable in the answer: ${text.slice(0, 120)}`);
   return rows;
 }
 
+const fresh = (file) => existsSync(file) && Date.now() - statSync(file).mtimeMs < REST;
+
+/** The cards to ask about now, without the ones that rest. */
+export function askable(cards, resting) {
+  return cards.filter((c) => !resting.includes(c.id));
+}
+
 async function main() {
-  if (existsSync(FAILED) && Date.now() - statSync(FAILED).mtimeMs < REST) return;
+  if (fresh(FAILED)) return;
   const db = database();
-  const cards = await db(`select=id,title,description&who=is.null&status=eq.open&order=created_at.desc&limit=${BATCH}`);
+  const resting = fresh(SKIPPED) ? JSON.parse(readFileSync(SKIPPED, "utf8")) : [];
+  const cards = askable(await db(`select=id,title,description&who=is.null&status=eq.open&order=created_at.desc&limit=${BATCH}`), resting);
   if (!cards.length) return;
   try {
     const fixed = await db("select=title,who&who_fixed=is.true&who=not.is.null&order=created_at.desc&limit=60");
-    const titles = new Map(cards.map((c) => [c.id, c.title]));
     const rows = readWho(askClaude(whoPrompt(cards, fixed), "sonnet"), cards);
     for (const [id, who] of rows) {
       const saved = await db(`id=eq.${id}&who=is.null`, { method: "PATCH", body: JSON.stringify({ who }) }); // he may have picked meanwhile
-      if (saved.length) console.log(new Date().toISOString(), who, "←", titles.get(id).slice(0, 90));
+      if (saved.length) console.log(new Date().toISOString(), who, "←", saved[0].title.slice(0, 90));
     }
-    // A card it skips would be asked about every minute. Rest first.
-    if (rows.length < cards.length) throw new Error(`no answer for ${cards.length - rows.length} of ${cards.length} cards`);
+    const answered = new Set(rows.map(([id]) => id));
+    const skipped = cards.filter((c) => !answered.has(c.id));
+    if (skipped.length) {
+      writeFileSync(SKIPPED, JSON.stringify([...resting, ...skipped.map((c) => c.id)]));
+      console.error(new Date().toISOString(), "who: no answer for", skipped.map((c) => c.title.slice(0, 60)).join(" · "));
+    }
     rmSync(FAILED, { force: true });
   } catch (e) { writeFileSync(FAILED, e.message); throw e; }
 }

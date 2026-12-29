@@ -178,11 +178,9 @@ export async function cmdEdit(args: string[]): Promise<void> {
   // A place on the map, not a change to the work: it gets no event.
   const moved = parsed.topic !== undefined && (parsed.topic || null) !== task.topic;
   if (moved) updates.topic = parsed.topic || null;
-  const who = whoUpdates(parsed.who, task);
-  const reassigned = Object.keys(who).length > 0;
-  Object.assign(updates, who);
+  Object.assign(updates, whoUpdates(parsed.who, task));
 
-  if (events.length === 0 && !moved && !reassigned) {
+  if (Object.keys(updates).length === 0) {
     if (parsed.jsonMode) {
       console.log(JSON.stringify({ ...task, note: "no fields changed" }, null, 2));
     } else {
@@ -204,7 +202,7 @@ export async function cmdEdit(args: string[]): Promise<void> {
   if (parsed.jsonMode) {
     console.log(JSON.stringify(updated, null, 2));
   } else {
-    const fields = [...events.map((e) => e.event_type.replace("_changed", "").replace("_set", "")), ...(moved ? ["topic"] : []), ...(reassigned ? ["who"] : [])].join(", ");
+    const fields = [...events.map((e) => e.event_type.replace("_changed", "").replace("_set", "")), ...(moved ? ["topic"] : []), ...("who" in updates ? ["who"] : [])].join(", ");
     console.log(`Edited ${shortId(updated.id)}: ${updated.title} (${fields})`);
   }
 }

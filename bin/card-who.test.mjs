@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readWho, whoPrompt } from "./card-who.mjs";
+import { askable, readWho, whoPrompt } from "./card-who.mjs";
 
 const cards = [{ id: "u1", title: "Buy a drill", description: null }, { id: "u2", title: "Coffee with Anna", description: "She is back\n\nin January" }, { id: "u3", title: "Build a page" }];
 
@@ -12,6 +12,7 @@ describe("who does it: the answer", () => {
   it("leaves out what it can't use: a wrong colour is worse than none for a minute", () => {
     assert.deepEqual(readWho('{"1":"robot","2":"me","9":"ai"}', cards), [["u2", "me"]]);
   });
+  it("a card it skipped rests, and doesn't hold up the others", () => { assert.deepEqual(askable(cards, ["u1"]).map((c) => c.id), ["u2", "u3"]); });
   it("throws when nothing is usable, so the job rests instead of asking every minute", () => {
     assert.throws(() => readWho("Sorry", cards));
     assert.throws(() => readWho('{"1":"robot"}', cards));
