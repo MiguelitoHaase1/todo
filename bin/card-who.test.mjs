@@ -18,7 +18,8 @@ describe("who does it: the answer", () => {
   it("a card that is settled keeps its kind and only gets the steps", () => {
     const settled = [{ ...cards[0], who: "prep", who_fixed: true }, { ...cards[1], who: "ai", who_tried: true }];
     assert.deepEqual(readWho('{"1":{"who":"me","ai":"Compare drills","you":"Buy one"},"2":{"who":"me"}}', settled),
-      [{ id: "u1", who: "prep", ai_step: "Compare drills", your_step: "Buy one" }]);
+      [{ id: "u1", who: "prep", ai_step: "Compare drills", your_step: "Buy one" }, { id: "u2", who: "ai", ai_step: "", your_step: null }]);
+    assert.equal(readWho('{"1":{"who":"me"}}', settled.slice(0, 1)).length, 1, "alone and without a step: saved, not a failure that stops the job");
     assert.ok(whoPrompt(settled, []).includes("1. [settled: prep] Buy a drill"));
   });
   it("leaves out what it can't use: a wrong colour is worse than none for a minute", () => {

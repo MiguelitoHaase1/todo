@@ -51,8 +51,8 @@ export function readWho(text, cards) {
   const said = jsonIn(text);
   const rows = cards.flatMap((c, i) => {
     const a = said[i + 1], ai_step = line(a?.ai);
-    if (settled(c)) return ai_step ? [{ id: c.id, who: c.who, ai_step, your_step: line(a.you) }] : [];
     if (!KINDS.includes(a?.who)) return [];
+    if (settled(c)) return [{ id: c.id, who: c.who, ai_step: ai_step ?? "", your_step: ai_step && line(a.you) }]; // "": no step to name, don't ask again
     if (a.who === "me" || !ai_step) return [{ id: c.id, who: "me", ai_step: null, your_step: null }]; // it can't name a step: his
     return [{ id: c.id, who: a.who, ai_step, your_step: line(a.you) }];
   });

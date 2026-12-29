@@ -159,7 +159,7 @@ export function whoUpdates(who: string | undefined, task: Pick<Task, "who" | "wh
     if (task.who_fixed) throw new Error(`Michael picked "${task.who}" himself. Leave it, and tell him what you found.`);
     return { who: (who || null) as Task["who"], who_tried: who !== "" };
   }
-  const next = { who: (who || null) as Task["who"], who_fixed: who !== "" };
+  const next = { who: (who || null) as Task["who"], who_fixed: who !== "", who_tried: false };
   return next.who === task.who && next.who_fixed === task.who_fixed ? {} : next;
 }
 
@@ -200,7 +200,11 @@ export async function cmdEdit(args: string[]): Promise<void> {
     return;
   }
 
-  const updated = await sbUpdate<Task>("tasks", `id=eq.${task.id}`, updates);
+  const updated = await sbUpdate<Task>("tasks", `id=eq.${task.id}${parsed.tried ? "&who_fixed=is.false" : ""}`, updates);
+  if (!updated) {
+    console.error(parsed.tried ? "Nothing saved: Michael picked who does this one just now." : "Nothing saved: the task is gone.");
+    process.exit(1);
+  }
 
   for (const ev of events) {
     await emitTaskEvent({
