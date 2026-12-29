@@ -32,6 +32,8 @@ const mkTask = (overrides: Partial<Task> = {}): Task => ({
   snoozed_until: null,
   is_next: false,
   topic: null,
+  who: null,
+  who_fixed: false,
   id: overrides.id ?? "t-1",
   title: overrides.title ?? "Some task",
   description: null,

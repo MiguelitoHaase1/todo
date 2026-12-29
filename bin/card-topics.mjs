@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 
 const HOME = homedir();
 const FAILED = join(tmpdir(), "card-topics.failed");
-const REST = 30 * 60_000; // after a failure, or a broken answer would be bought every minute
+export const REST = 30 * 60_000; // after a failure, or a broken answer would be bought every minute
 const BATCH = 40;
 const LOOSE = "Other / Loose";
 
@@ -43,18 +43,23 @@ ${cards.map((c, i) => `${i + 1}. ${c.title.slice(0, 200)}`).join("\n")}
 Answer with JSON only, every number once: {"1": "Area / Topic"}`;
 }
 
-/** [id, topic] per card. What it left out or made up goes under Other: he can move it, and we don't ask again. */
-export function readAnswer(text, cards) {
+/** The JSON in what the model said, code fence or not. */
+export function jsonIn(text) {
   const json = /\{[\s\S]*\}/.exec(text)?.[0];
   if (!json) throw new Error(`no JSON in the answer: ${text.slice(0, 120)}`);
-  const said = JSON.parse(json);
+  return JSON.parse(json);
+}
+
+/** [id, topic] per card. What it left out or made up goes under Other: he can move it, and we don't ask again. */
+export function readAnswer(text, cards) {
+  const said = jsonIn(text);
   const fits = (t) => typeof t === "string" && t.length <= 40 && t.split(" / ").length === 2 && AREAS.includes(t.split(" / ")[0]) && t.split(" / ")[1].trim() !== "";
   const rows = cards.map((c, i) => [c.id, fits(said[i + 1]) ? said[i + 1] : null]);
-  if (!rows.some(([, topic]) => topic)) throw new Error(`nothing usable in the answer: ${json.slice(0, 120)}`);
+  if (!rows.some(([, topic]) => topic)) throw new Error(`nothing usable in the answer: ${text.slice(0, 120)}`);
   return rows.map(([id, topic]) => [id, topic ?? LOOSE]);
 }
 
-function database() {
+export function database() {
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_KEY;
   if (!url || !key) throw new Error("no SUPABASE_URL or SUPABASE_KEY");
   const line = readFileSync(`${HOME}/.config/todolist/board-header`, "utf8").trim();
@@ -66,6 +71,11 @@ function database() {
   };
 }
 
+export function askClaude(prompt, model) {
+  return execFileSync(`${HOME}/.local/bin/claude`, ["-p", prompt, "--model", model, "--tools", "", "--strict-mcp-config",
+    "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence"], { cwd: "/", timeout: 120_000, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
 async function main() {
   if (existsSync(FAILED) && Date.now() - statSync(FAILED).mtimeMs < REST) return;
   const db = database();
@@ -75,8 +85,7 @@ async function main() {
   if (!cards.length) return;
   try {
     const sorted = await db("select=title,topic&topic=not.is.null&order=created_at.desc&limit=80");
-    const answer = execFileSync(`${HOME}/.local/bin/claude`, ["-p", sortPrompt(cards, sorted), "--model", "haiku", "--tools", "", "--strict-mcp-config",
-      "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence"], { cwd: "/", timeout: 120_000, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const answer = askClaude(sortPrompt(cards, sorted), "haiku");
     for (const [id, topic] of readAnswer(answer, cards)) {
       const saved = await db(`id=eq.${id}&topic=is.null`, { method: "PATCH", body: JSON.stringify({ topic }) }); // he may have placed it meanwhile
       if (saved.length) console.log(new Date().toISOString(), topic, "←", saved[0].title.slice(0, 90));
