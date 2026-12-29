@@ -254,6 +254,11 @@ export interface Task {
   who: "me" | "prep" | "ai" | null;
   /** He picked it himself, so the sorter learns from it. */
   who_fixed: boolean;
+  /** An agent did the work and found out who it takes (bf4bcf5d). */
+  who_tried: boolean;
+  /** What an agent does first, and what is left for Michael. null = his card, or not written yet. */
+  ai_step: string | null;
+  your_step: string | null;
   created_at: string;
   updated_at: string;
 }
