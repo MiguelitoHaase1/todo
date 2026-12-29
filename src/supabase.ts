@@ -250,6 +250,10 @@ export interface Task {
   is_next: boolean;
   /** Place on the Kanban's map, "People / Meet". null = not sorted yet (65bd5937). */
   topic: string | null;
+  /** Who does it (fe10ca3e): only him, an agent first and then him, or an agent alone. null = not sorted yet. */
+  who: "me" | "prep" | "ai" | null;
+  /** He picked it himself, so the sorter learns from it. */
+  who_fixed: boolean;
   created_at: string;
   updated_at: string;
 }

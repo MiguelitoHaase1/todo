@@ -18,6 +18,8 @@ function mockTask(overrides?: Partial<Task>): Task {
     snoozed_until: null,
     is_next: false,
     topic: null,
+    who: null,
+    who_fixed: false,
     id: "abc12345-0000-0000-0000-000000000000",
     title: "Original",
     description: "Desc",
