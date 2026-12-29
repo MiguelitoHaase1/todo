@@ -4,7 +4,7 @@
  * Usage:
  *   td edit <id> [--title "new title"] [-d|--description "new desc"]
  *               [-p|--priority 0-4] [--due YYYY-MM-DD] [--notes "text"]
- *               [--topic "Area / Topic"] [--who me|prep|ai]
+ *               [--topic "Area / Topic"] [--who me|prep|ai [--tried]]
  *   td update is the same command.
  *
  *   - --notes appends a dated line to the description and keeps what is there.
@@ -12,6 +12,7 @@
  *   - --topic is the card's place on the map. Empty: it sorts itself again (bin/card-topics.mjs).
  *   - --who is who does it: me (only Michael), prep (an agent first, then him), ai (an agent, all of it).
  *     Set it when he says so: it counts as his pick. Empty: it sorts itself again (bin/card-who.mjs).
+ *     With --tried: an agent did the work and found out. It never overrules his pick.
  *   - Fields not provided are left unchanged.
  *   - One task_events row is emitted per changed field.
  */
@@ -28,6 +29,7 @@ interface ParsedArgs {
   notes?: string;
   topic?: string;
   who?: string;
+  tried: boolean;
   jsonMode: boolean;
 }
 
@@ -35,7 +37,7 @@ function parseArgs(args: string[]): ParsedArgs {
   const jsonMode = args.includes("--json");
   const filtered = args.filter((a) => a !== "--json");
 
-  const out: ParsedArgs = { id: "", jsonMode };
+  const out: ParsedArgs = { id: "", jsonMode, tried: args.includes("--tried") };
 
   for (let i = 0; i < filtered.length; i++) {
     const arg = filtered[i];
@@ -151,8 +153,12 @@ export function computeEditUpdates(
 }
 
 /** Who does it, and that it was picked, so the sorter learns from it. Empty hands it back to the sorter. */
-export function whoUpdates(who: string | undefined, task: Pick<Task, "who" | "who_fixed">): Partial<Pick<Task, "who" | "who_fixed">> {
+export function whoUpdates(who: string | undefined, task: Pick<Task, "who" | "who_fixed">, tried = false): Partial<Pick<Task, "who" | "who_fixed" | "who_tried">> {
   if (who === undefined) return {};
+  if (tried) {
+    if (task.who_fixed) throw new Error(`Michael picked "${task.who}" himself. Leave it, and tell him what you found.`);
+    return { who: (who || null) as Task["who"], who_tried: who !== "" };
+  }
   const next = { who: (who || null) as Task["who"], who_fixed: who !== "" };
   return next.who === task.who && next.who_fixed === task.who_fixed ? {} : next;
 }
@@ -162,7 +168,7 @@ export async function cmdEdit(args: string[]): Promise<void> {
 
   if (!parsed.id) {
     console.error(
-      'Usage: td edit <id> [--title "new"] [-d "desc" | -d ""] [-p 0-4] [--due YYYY-MM-DD | --due ""] [--notes "text"] [--topic "Area / Topic"] [--who me|prep|ai]',
+      'Usage: td edit <id> [--title "new"] [-d "desc" | -d ""] [-p 0-4] [--due YYYY-MM-DD | --due ""] [--notes "text"] [--topic "Area / Topic"] [--who me|prep|ai [--tried]]',
     );
     process.exit(1);
   }
@@ -178,7 +184,12 @@ export async function cmdEdit(args: string[]): Promise<void> {
   // A place on the map, not a change to the work: it gets no event.
   const moved = parsed.topic !== undefined && (parsed.topic || null) !== task.topic;
   if (moved) updates.topic = parsed.topic || null;
-  Object.assign(updates, whoUpdates(parsed.who, task));
+  try {
+    Object.assign(updates, whoUpdates(parsed.who, task, parsed.tried));
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
 
   if (Object.keys(updates).length === 0) {
     if (parsed.jsonMode) {
