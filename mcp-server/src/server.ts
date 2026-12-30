@@ -25,6 +25,7 @@ import { registerTriageExecuteTool } from "./tools/triage-execute.js";
 import { registerMorningContextTool } from "./tools/morning-context.js";
 import { registerPlanTomorrowContextTool } from "./tools/plan-tomorrow-context.js";
 import { registerAgentTools } from "./tools/agent.js";
+import { registerIdeaAddTool, registerIdeaListTool } from "./tools/ideas.js";
 
 export function buildServer(): McpServer {
   const server = new McpServer({
@@ -41,6 +42,7 @@ export function buildServer(): McpServer {
   registerTriageListTool(server);
   registerMorningContextTool(server);
   registerPlanTomorrowContextTool(server);
+  registerIdeaListTool(server);
 
   // Mutations
   registerAddTool(server);
@@ -51,6 +53,7 @@ export function buildServer(): McpServer {
   registerUnlinkTool(server);
   registerTriageExecuteTool(server);
   registerDayRecapTool(server);
+  registerIdeaAddTool(server);
 
   // Acting on the board for Michael, with undo
   registerAgentTools(server);
