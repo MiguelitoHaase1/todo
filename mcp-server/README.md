@@ -18,6 +18,7 @@ custom connectors and Claude Code alike.
 | `td_triage_list` | read | Surface overdue/due-tomorrow/stale tasks |
 | `td_morning_context` | read | Today's tasks + escalations + batches for morning planning |
 | `td_plan_tomorrow_context` | read | Today recap + tomorrow + backlog for tomorrow planning |
+| `day_recap_save` | mutate | Save the recap of the day and the goals for tomorrow |
 | `td_add` | mutate | Create a task |
 | `td_done` | mutate | Mark done |
 | `td_link` | mutate | Link two tasks (related or parent) |

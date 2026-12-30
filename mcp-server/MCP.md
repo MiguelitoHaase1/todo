@@ -251,6 +251,11 @@ numbers against that fresh list. Numbers from an older list can hit the wrong ta
 
 Returns `{ summary, actions, items_count }`.
 
+#### `day_recap_save`
+The end of his evening talk: how the day was, and his goals for tomorrow, onto the Recap tab. `recap` (up to 4,000
+characters), and optional `tomorrow` (up to 1,000), `date` (today or yesterday) and `replace`. When something is
+written already it changes nothing and returns `already_there`; put the two together and call again with `replace: true`.
+
 #### `sessions_restart_all`
 
 The widget's Restart all button. No arguments. It restarts every Claude session on the mini that isn't working, the
