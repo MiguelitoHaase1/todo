@@ -5,7 +5,10 @@ export const IDEAS_USAGE = `  td ideas [N] [--since YYYY-MM-DD] [--json]      Mi
 
 export interface Idea {
   id: string;
-  text: string;
+  description: string;
+  title: string | null;
+  theme: string | null;
+  maturity: string | null;
   created_at: string;
   source: string;
 }
@@ -21,7 +24,7 @@ export function ideasQuery(args: string[]): string {
     throw new Error("Usage: td ideas [N, 1-999] [--since YYYY-MM-DD] [--json]");
   }
   // A list "since" a day must not stop at 20 without saying so.
-  return day ? `limit=${n ?? 999}&created_at=gte.${copenhagenMidnight(day)}` : `limit=${n ?? 20}`;
+  return day ? `status=eq.active&limit=${n ?? 999}&created_at=gte.${copenhagenMidnight(day)}` : `status=eq.active&limit=${n ?? 20}`;
 }
 
 /** The day as he sees it: a bare date would mean midnight UTC and drop ideas from just after midnight. */
@@ -36,7 +39,7 @@ const when = new Intl.DateTimeFormat("sv-SE", {
 });
 
 export function formatIdea(i: Idea): string {
-  return `${when.format(new Date(i.created_at))}  ${i.text.replace(/\n/g, "\n                  ")}`;
+  return `${when.format(new Date(i.created_at))}  ${i.description.replace(/\n/g, "\n                  ")}`;
 }
 
 export async function cmdIdeas(args: string[]): Promise<void> {

@@ -12,7 +12,11 @@ import { toolResult } from "../util/result.js";
 
 interface Idea {
   id: string;
-  text: string;
+  description: string;
+  title: string | null;
+  theme: string | null;
+  tags: string[];
+  maturity: string | null;
   created_at: string;
   source: string;
 }
@@ -40,12 +44,12 @@ export function registerIdeaListTool(server: McpServer): void {
       description:
         `Michael's loose ideas, newest first. Use when he asks what ideas he has saved.\n\n` +
         `Ideas are not to-dos: don't act on them or turn one into a task unless he asks.\n\n` +
-        `Returns: { ideas: [{ id, text, created_at (UTC), source }] }.`,
+        `Returns: { ideas: [{ id, description (his words), title, theme, tags, maturity (raw, shaping or ready), created_at (UTC), source }] }. A daily job fills in title to maturity, so a new idea has none yet.`,
       inputSchema: { limit: z.number().int().min(1).max(200).default(20).optional().describe("How many. Default 20.") },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
-      const ideas = await sbSelect<Idea>("ideas", `limit=${args.limit ?? 20}`, "created_at.desc");
+      const ideas = await sbSelect<Idea>("ideas", `status=eq.active&limit=${args.limit ?? 20}`, "created_at.desc", "id,description,title,theme,tags,maturity,created_at,source");
       return toolResult({ ideas });
     },
   );

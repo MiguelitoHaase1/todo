@@ -23,7 +23,7 @@ Deno.serve((req) =>
       return data === true;
     },
     async save(idea) {
-      const { error } = await supabase.from("ideas").insert(idea);
+      const { error } = await supabase.from("ideas").insert({ description: idea.text, source: idea.source });
       if (error && error.code !== UNIQUE_VIOLATION) throw new Error(`${error.code} ${error.message}`);
     },
   })
