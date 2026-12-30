@@ -53,7 +53,7 @@ export function since(source: Source, log: Entry[], last: string | null, date: s
     if (!e.missing.includes(source)) break;
     from = e.from;
   }
-  return from;
+  return new Date(from).toISOString(); // the database says "+00:00", and a plus breaks in a URL
 }
 
 export function taskLines(events: TaskEventRow[]): string[] {
@@ -68,22 +68,27 @@ export function taskLines(events: TaskEventRow[]): string[] {
   });
 }
 
-export function mails(answer: unknown, from: string): string[] {
-  if (!answer || typeof answer !== "object" || "error" in answer) throw new Error("the mail gave no usable list");
-  const threads = (answer as { threads?: { messages?: Mail[] }[] }).threads ?? []; // an empty mailbox answers {}
-  return threads.flatMap((t) => t.messages ?? []).filter((m) => Date.parse(m.date) > Date.parse(from))
+/** The mail between two times, out of one or more pages. Throws when a page is missing. */
+export function mails(pages: unknown[], from: string, to: string): string[] {
+  const read = pages as { threads?: { messages?: Mail[] }[]; nextPageToken?: string; error?: unknown }[];
+  if (!read.length || read.some((p) => !p || typeof p !== "object" || p.error)) throw new Error("the mail gave no usable list");
+  if (read.at(-1)!.nextPageToken) throw new Error("there is more mail than was read");
+  return read.flatMap((p) => p.threads ?? []) // an empty mailbox answers {}
+    .flatMap((t) => t.messages ?? []).filter((m) => Date.parse(m.date) > Date.parse(from) && Date.parse(m.date) <= Date.parse(to))
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
     .map((m) => `${clock(m.date)} ${m.labelIds?.includes("SENT") ? "Michael wrote" : `from ${m.sender}`}: ${oneLine(m.subject ?? "", 200)}. ${oneLine(m.snippet ?? "", 300)}`);
 }
 
-/** Meetings whose notes are ready and that no earlier update told about. */
-export function meetings(answer: unknown, notes: Map<string, unknown>, known: string[]): { ids: string[]; lines: string[] } {
+/** Meetings whose notes are ready and that no earlier update told about. `unread`: their notes didn't come, so they stay unknown. */
+export function meetings(answer: unknown, notes: Map<string, unknown>, known: string[]): { ids: string[]; lines: string[]; unread: number } {
   const list = (answer as { meetings?: { id: string; title: string; start: string; finalized?: boolean; content_excerpt?: string }[] } | null)?.meetings;
   if (!Array.isArray(list)) throw new Error("Wispr Flow gave no usable list");
   const fresh = list.filter((m) => m.finalized && !known.includes(m.id));
+  const read = fresh.filter((m) => notes.has(m.id));
   return {
-    ids: fresh.map((m) => m.id),
-    lines: fresh.map((m) => `${clock(m.start)} ${m.title}\n${((notes.get(m.id) as { summary?: string } | undefined)?.summary || m.content_excerpt || "no notes").slice(0, 6000)}`),
+    ids: read.map((m) => m.id),
+    lines: read.map((m) => `${clock(m.start)} ${m.title}\n${((notes.get(m.id) as { summary?: string }).summary || m.content_excerpt || "no notes").slice(0, 6000)}`),
+    unread: fresh.length - read.length,
   };
 }
 
@@ -155,11 +160,13 @@ export function entryProblems(e: { headline: string; points: string[] }): string
 export async function update(day: DayRow, date: string, now: Date, gather: (day: DayRow, date: string, now: Date) => Promise<Gathered>, ask: (prompt: string) => Promise<string>): Promise<Pick<DayRow, "recap_log" | "recap_at"> | null> {
   const { material, meetings: ids, missing } = await gather(day, date, now);
   const at = now.toISOString();
-  const nothing = { recap_log: day.recap_log, recap_at: at };
+  // What was read now caught up on what an earlier look missed (see since()). The texts stay as they were.
+  const log = day.recap_log.map((e) => ({ ...e, missing: e.missing.filter((s) => missing.includes(s)) }));
+  const nothing = { recap_log: log, recap_at: at };
   // The calendar is only there to make sense of the rest. On its own it is no news.
   if (![material.tasks, material.mail, material.meetings, material.discord].some((x) => x.length)) return missing.length ? null : nothing;
 
-  const from = day.recap_at ?? midnight(date);
+  const from = new Date(day.recap_at ?? midnight(date)).toISOString();
   const prompt = recapPrompt(date, clock(from), clock(now), material, day.recap_log);
   let problems: string[] = [];
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -168,7 +175,7 @@ export async function update(day: DayRow, date: string, now: Date, gather: (day:
     try { made = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)); } catch { problems = ["the answer was not one JSON object"]; continue; }
     if (made.headline === null) return missing.length ? null : nothing;
     problems = entryProblems(made);
-    if (!problems.length) return { recap_log: [...day.recap_log, { from, at, headline: made.headline.trim(), points: made.points, meetings: ids, missing }], recap_at: at };
+    if (!problems.length) return { recap_log: [...log, { from, at, headline: made.headline.trim(), points: made.points, meetings: ids, missing }], recap_at: at };
   }
   throw new Error(`no good update in three tries: ${problems.join("; ")}`);
 }
@@ -188,7 +195,7 @@ const write = (prompt: string) => claude(["--model", "sonnet", "--tools", "", "-
 /** Mail and meetings, through the connectors only Claude Code has. */
 async function askConnectors(mailFrom: string, date: string, now: Date, known: string[]): Promise<ToolAnswer[]> {
   const prompt = `Make these tool calls and nothing else.
-1. ${GMAIL} once: query "after:${Math.floor(Date.parse(mailFrom) / 1000)} -category:promotions -category:social -category:forums", pageSize 40, view "THREAD_VIEW_SUMMARY".
+1. ${GMAIL} once: query "after:${Math.floor(Date.parse(mailFrom) / 1000)} -category:promotions -category:social -category:forums", pageSize 40, view "THREAD_VIEW_SUMMARY". If the answer has a nextPageToken, call it again with that pageToken, four times at most.
 2. ${MEETINGS} once: since "${midnight(date)}", until "${now.toISOString()}".
 3. ${MEETING} once for each meeting in the answer of 2 that has finalized true${known.length ? `, but not for ${known.join(", ")}` : ""}: only its meeting_id.
 Then answer only: done`;
@@ -199,7 +206,7 @@ Then answer only: done`;
     "--settings", '{"enabledPlugins":{"discord@claude-plugins-official":false,"imessage@claude-plugins-official":false}}'], prompt, 120_000, homedir()));
 }
 
-async function readDiscord(from: string): Promise<string[]> {
+async function readDiscord(from: string, to: Date): Promise<string[]> {
   const token = /^DISCORD_BOT_TOKEN=["']?([^"'\s]+)/m.exec(readFileSync(join(homedir(), ".claude/channels/discord/.env"), "utf8"))?.[1];
   if (!token) throw new Error("no Discord token");
   const { channels } = JSON.parse(readFileSync(join(homedir(), "AI/discord/routes.json"), "utf8")) as { channels: Record<string, { name?: string }> };
@@ -225,7 +232,7 @@ async function readDiscord(from: string): Promise<string[]> {
       if (page.length < 100) break;
       cursor = page.reduce((max, m) => (BigInt(m.id) > BigInt(max) ? m.id : max), cursor);
     }
-    out.push(...messageLines(name, all));
+    out.push(...messageLines(name, all.filter((m) => Date.parse(m.timestamp) <= to.getTime())));
   }
   return out;
 }
@@ -238,13 +245,14 @@ async function gatherAll(day: DayRow, date: string, now: Date): Promise<Gathered
     try { return await read(); } catch (e) { console.error(new Date().toISOString(), source, (e as Error).message); missing.push(source); return empty; }
   };
   const asked = askConnectors(from("mail"), date, now, known);
-  const answer = async (name: string) => (await asked).find((a) => a.name === name)?.answer;
+  const answers = async (name: string) => (await asked).filter((a) => a.name === name);
   const [tasks, mail, met, discord] = await Promise.all([
-    or("tasks", [], async () => taskLines(await sbSelect<TaskEventRow>("task_events", `created_at=gt.${from("tasks")}`, "created_at.asc", "event_type,previous_value,new_value,source,created_at,tasks(title)"))),
-    or("mail", [], async () => mails(await answer(GMAIL), from("mail"))),
-    or("meetings", { ids: [], lines: [] }, async () => meetings(await answer(MEETINGS), new Map((await asked).filter((a) => a.name === MEETING).map((a) => [String(a.input.meeting_id), a.answer])), known)),
-    or("discord", [], () => readDiscord(from("discord"))),
+    or("tasks", [], async () => taskLines(await sbSelect<TaskEventRow>("task_events", `created_at=gt.${from("tasks")}&created_at=lte.${now.toISOString()}`, "created_at.asc", "event_type,previous_value,new_value,source,created_at,tasks(title)"))),
+    or("mail", [], async () => mails((await answers(GMAIL)).map((a) => a.answer), from("mail"), now.toISOString())),
+    or("meetings", { ids: [], lines: [], unread: 0 }, async () => meetings((await answers(MEETINGS))[0]?.answer, new Map((await answers(MEETING)).map((a) => [String(a.input.meeting_id), a.answer])), known)),
+    or("discord", [], () => readDiscord(from("discord"), now)),
   ]);
+  if (met.unread) { console.error(now.toISOString(), `the notes of ${met.unread} meetings didn't come`); missing.push("meetings"); }
   const calendar = day.events.map((e) => `${e.start}-${e.end} ${e.title}`);
   return { material: { tasks, calendar, mail, meetings: met.lines, discord }, meetings: met.ids, missing };
 }

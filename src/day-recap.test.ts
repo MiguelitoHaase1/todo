@@ -25,6 +25,7 @@ describe("from where each source is read", () => {
     assert.equal(since("mail", [], null, "2026-12-30"), "2026-12-29T23:00:00.000Z");
     assert.equal(since("mail", [entry()], at("14:00"), "2026-12-30"), at("14:00"));
   });
+  it("the database's own way of writing a time doesn't end up in a URL", () => assert.equal(since("tasks", [], "2026-12-30T14:00:00+00:00", "2026-12-30"), at("14:00")));
   it("a source that was down is read from where it was last seen", () => {
     const log = [entry({ from: at("11:00"), at: at("12:00") }), entry({ missing: ["mail"] }), entry({ from: at("13:00"), at: at("14:00"), missing: ["mail"] })];
     assert.equal(since("mail", log, at("14:00"), "2026-12-30"), at("12:00"));
@@ -43,15 +44,18 @@ describe("what goes in", () => {
   });
   it("mail: only what is new, and who wrote it", () => {
     const mail = (id: string, date: string, labelIds: string[] = []) => ({ id, date, sender: "bo@x.dk", subject: id, snippet: "hi \u034f \u034f there", labelIds });
-    const got = mails({ threads: [{ messages: [mail("old", at("12:00")), mail("new", at("13:30")), mail("mine", at("13:40"), ["SENT"])] }] }, at("13:00"));
+    const page = { threads: [{ messages: [mail("old", at("12:00")), mail("new", at("13:30")), mail("mine", at("13:40"), ["SENT"]), mail("after", at("14:01"))] }] };
+    const got = mails([page], at("13:00"), at("14:00"));
     assert.deepEqual(got, ["14:30 from bo@x.dk: new. hi there", "14:40 Michael wrote: mine. hi there"]);
-    assert.deepEqual(mails({}, at("13:00")), []); // Google's way of saying none
-    assert.throws(() => mails("Error: signed out", at("13:00")));
+    assert.deepEqual(mails([{}], at("13:00"), at("14:00")), []); // Google's way of saying none
+    for (const bad of [[], ["Error: signed out"], [{ ...page, nextPageToken: "x" }]]) assert.throws(() => mails(bad, at("13:00"), at("14:00")));
+    assert.equal(mails([{ ...page, nextPageToken: "x" }, page], at("13:00"), at("14:00")).length, 4);
   });
   it("a meeting comes once, when its notes are ready", () => {
     const list = { meetings: [{ id: "a", title: "A", finalized: true, start: at("12:00") }, { id: "b", title: "B", finalized: false, start: at("13:00") }, { id: "c", title: "C", finalized: true, start: at("11:00") }] };
     const got = meetings(list, new Map([["a", { summary: "They agreed." }]]), ["c"]);
-    assert.deepEqual(got, { ids: ["a"], lines: ["13:00 A\nThey agreed."] });
+    assert.deepEqual(got, { ids: ["a"], lines: ["13:00 A\nThey agreed."], unread: 0 });
+    assert.deepEqual(meetings(list, new Map(), ["c"]), { ids: [], lines: [], unread: 1 }); // its notes failed: not told, so asked again
     assert.throws(() => meetings({ error: "no" }, new Map(), []));
   });
   it("chat: oldest first, his own words marked, also those sent through another Claude", () => {
@@ -87,6 +91,12 @@ describe("one update", () => {
   it("a quiet hour asks no model and only moves the time", async () => {
     const out = await update(day, "2026-12-30", new Date(at("14:00")), async () => quiet, async () => assert.fail("asked"));
     assert.deepEqual(out, { recap_log: [entry()], recap_at: at("14:00") });
+  });
+  it("a source that is back is no longer missing, also after a quiet hour", async () => {
+    const out = await update({ ...day, recap_log: [entry({ missing: ["mail", "discord"] })] }, "2026-12-30", new Date(at("14:00")), async () => quiet, good);
+    assert.deepEqual(out?.recap_log, [entry()]);
+    const still = await update({ ...day, recap_log: [entry({ missing: ["mail", "discord"] })] }, "2026-12-30", new Date(at("14:00")), async () => got({ missing: ["mail"] }), good);
+    assert.deepEqual(still?.recap_log.map((e) => e.missing), [["mail"], ["mail"]]);
   });
   it("quiet with a source down saves nothing, so the next look covers it", async () => {
     assert.equal(await update(day, "2026-12-30", new Date(at("14:00")), async () => ({ ...quiet, missing: ["mail"] }), good), null);

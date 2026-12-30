@@ -3,4 +3,4 @@
 cd "$(dirname "$0")/.." || exit 1
 unset SUPABASE_URL SUPABASE_KEY
 set -a; . ./.env; set +a
-exec /opt/homebrew/bin/node --import tsx src/day-recap.ts
+exec /opt/homebrew/bin/node --import tsx src/day-recap.ts "$@"
