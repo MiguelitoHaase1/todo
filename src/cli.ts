@@ -21,6 +21,7 @@ import { cmdLink } from "./commands/link.ts";
 import { cmdUnlink } from "./commands/unlink.ts";
 import { BREW_USAGE, cmdBrew } from "./commands/brew.ts";
 import { SKETCH_USAGE, cmdSketch } from "./commands/sketch.ts";
+import { IDEAS_USAGE, cmdIdeas } from "./commands/ideas.ts";
 import { AGENT_USAGE, cmdAgent } from "./commands/agent.ts";
 
 const USAGE = `td — headless brain task CLI
@@ -37,6 +38,7 @@ Commands:
   td groom exec "1 drop, 2 soon:tue"             Execute a groom reply
   td link <a> <b> [--type=related|parent]         Link two tasks
   td unlink <a> <b>                               Remove a link
+${IDEAS_USAGE}
 
 For agents:
 ${AGENT_USAGE}
@@ -97,6 +99,9 @@ async function main() {
     case "offer":
     case "inbox":
       await cmdAgent(command, rest);
+      break;
+    case "ideas":
+      await cmdIdeas(rest);
       break;
     case "sketch":
       await cmdSketch(rest);

@@ -71,6 +71,14 @@ Or run directly: `npx tsx src/cli.ts <command>`
 
 Commands: `add`, `list`, `done`, `show`, `triage`, `link`, `unlink`. All support `--json`.
 
+## Ideas clipboard (since 2026-12-30)
+
+Michael's loose thoughts, in `public.ideas`. **They are not to-dos:** read them for inspiration, don't turn one into a
+task unless he asks. `td ideas [N] [--since YYYY-MM-DD] [--json]` reads them.
+His iPhone shortcut posts to the edge function `save-idea` with a token that can only add (Vault: `ideas_token`, copy in
+`~/.config/ideas/token`). Deploy: `npx supabase functions deploy save-idea --remote=xwxsrsybllifbivhgojl --no-verify-jwt --use-api --yes`.
+If the CLI waits for the keychain, set `SUPABASE_ACCESS_TOKEN` from `~/.supabase/access-token`.
+
 ## Development
 
 ```bash
