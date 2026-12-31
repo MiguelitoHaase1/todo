@@ -21,8 +21,9 @@ custom connectors and Claude Code alike.
 | `day_recap_save` | mutate | Save the recap of the day and the goals for tomorrow |
 | `td_add` | mutate | Create a task |
 | `td_done` | mutate | Mark done |
-| `idea_add` | mutate | Save a loose idea (not a task), through the edge function `save-idea` |
-| `idea_list` | read | The newest ideas |
+| `idea_add` | mutate | Save a loose idea (not a task), through the edge function `save-idea`. With `continues`: a further idea in a thread |
+| `idea_edit` | mutate | Change an idea's words, title, theme, tags, maturity or thread. Gives back before and after |
+| `idea_list` | read | The newest ideas, or those with some words in them |
 | `td_link` | mutate | Link two tasks (related or parent) |
 | `td_unlink` | mutate | Remove links between two tasks |
 | `td_triage_execute` | mutate | Apply triage actions ("drop 1, defer 2, keep 3") |
@@ -59,6 +60,7 @@ log can distinguish Claude-driven actions from CLI-driven ones.
 | `OAUTH_CONSENT_PASSWORD` | Passphrase typed into the consent screen |
 | `MCP_API_KEY` | Optional fixed Bearer key, 32+ chars. Lets clients skip OAuth. Local copy: `~/.config/todolist-mcp/api-key` |
 | `IDEAS_TOKEN` | For `idea_add`. Can only add an idea. Local copy: `~/.config/ideas/token` |
+| `IDEAS_EDIT_TOKEN` | For `idea_edit` and threads. Vault: `ideas_edit_token`. Only this server has it: the daily job must not be able to change his words |
 | `PUBLIC_URL` | Canonical public URL, no trailing slash |
 
 Local: keep these in `mcp-server/.env.local` (gitignored). Vercel: set per
