@@ -7,6 +7,7 @@ create function pg_temp.say(q text) returns text language plpgsql as $$ declare 
 create function pg_temp.token(n text) returns void language plpgsql security definer as $$ begin
   perform set_config('request.headers', jsonb_build_object('x-variant-token', coalesce((select decrypted_secret from vault.decrypted_secrets where name = n), 'bad'))::text, true); end $$;
 create function pg_temp.age(p uuid, m int) returns void language sql security definer as $$ update public.variant_changes set beat_at = now() - make_interval(mins => m) where id = p $$;
+create function pg_temp.done(p uuid, m int) returns void language sql security definer as $$ update public.variant_changes set created_at = now() + make_interval(secs => m), finished_at = now() + make_interval(secs => m) where id = p $$;
 create function pg_temp.id(n int) returns uuid language sql as $$ select ('0000000' || n || '-0000-4000-8000-000000000000')::uuid $$;
 set local role anon;
 do $$ declare j jsonb; n int; begin
@@ -31,6 +32,7 @@ do $$ declare j jsonb; n int; begin
   perform public.variant_tell(pg_temp.id(1), 'live', 'Added it');
   insert into r(step, got) values ('telling twice', pg_temp.say($q$select public.variant_tell(pg_temp.id(1), 'failed')::text$q$));
   perform pg_temp.token('variant_web_token');
+  insert into r(step, got) values ('number 1 of 1: 1 1', (select (l #>> '{0,n}') || ' ' || (l #>> '{0,made}') from public.variant_look('t') l));
   insert into r(step, got) values ('live and undoable: live true', (select (l #>> '{0,status}') || ' ' || (l #>> '{0,undoable}') from public.variant_look('t') l));
   insert into r(step, got) values ('undo of something else', pg_temp.say($q$select public.variant_ask('t', pg_temp.id(3), '', '{}', pg_temp.id(9))$q$));
   perform public.variant_ask('t', pg_temp.id(3), '', '{}', pg_temp.id(1));
@@ -40,6 +42,18 @@ do $$ declare j jsonb; n int; begin
   perform public.variant_tell(pg_temp.id(3), 'live', 'Taken back');
   perform pg_temp.token('variant_web_token');
   insert into r(step, got) values ('the change is undone, nothing left to undo: undone 0', (select max(e ->> 'status') filter (where e ->> 'kind' = 'change') || ' ' || count(*) filter (where (e ->> 'undoable')::boolean) from public.variant_look('t') l, jsonb_array_elements(l) e));
+  insert into r(step, got) values ('undone does not count: null 0', (select coalesce(max(e ->> 'n'), 'null') || ' ' || max(e ->> 'made') from public.variant_look('t') l, jsonb_array_elements(l) e));
+  for n in 1..14 loop
+    perform pg_temp.token('variant_web_token'); perform public.variant_ask('t', gen_random_uuid(), 'change ' || n);
+    perform pg_temp.token('variant_factory_token'); j := public.variant_next('t'); perform public.variant_tell((j ->> 'id')::uuid, case when n = 5 then 'failed' else 'live' end, ''); perform pg_temp.done((j ->> 'id')::uuid, n);
+  end loop;
+  perform pg_temp.token('variant_web_token');
+  insert into r(step, got) values ('the last twelve know the total, a failed one has no number: 12 13 11 13', (select jsonb_array_length(l) || ' ' || (select max((e ->> 'n')::int) from jsonb_array_elements(l) e) || ' ' || (select count(e ->> 'n') from jsonb_array_elements(l) e) || ' ' || (l #>> '{0,made}') from public.variant_look('t') l));
+  insert into r(step, got) values ('the log has them all: 16 13', (select jsonb_array_length(l) || ' ' || (select count(distinct e ->> 'n') from jsonb_array_elements(l) e) from public.variant_log('t') l));
+  insert into r(step, got) values ('another variant starts at nothing: 0', (select jsonb_array_length(public.variant_log('u'))::text));
+  perform pg_temp.token('variant_factory_token');
+  insert into r(step, got) values ('the factory can not read the log: wrong token', pg_temp.say($q$select public.variant_log('t')$q$));
+  perform pg_temp.token('variant_web_token');
   for n in 1..5 loop perform public.variant_ask('t', gen_random_uuid(), 'x'); end loop;
   insert into r(step, got) values ('a sixth in line', pg_temp.say($q$select public.variant_ask('t', gen_random_uuid(), 'x')$q$));
 end $$;
