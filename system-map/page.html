@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A to-do list that does its own work</title>
+<style>
+/*FONTS*/
+:root{color-scheme:light;--paper:#EBF1E4;--sheet:#F6F5EF;--ink:#1B2840;--soft:#4C5A6B;--line:#C4473A;--redtext:#A8352A;--yellow:#F7D65A;--blue:#A9CCDD;--green:#7DB391;--grid:rgba(60,110,70,.10);
+--serif:'Newsreader',Georgia,serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px;color:var(--ink);font-family:var(--serif);-webkit-text-size-adjust:100%}
+#app{height:100vh;height:100dvh;min-height:600px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;border-left:2px solid var(--line);overflow:hidden}
+header{padding:14px 16px 6px}
+h1{font-weight:500;font-size:27px;line-height:1.08;letter-spacing:-.012em;text-wrap:balance}
+h1 mark{background:linear-gradient(transparent 12%,var(--yellow) 12% 92%,transparent 92%);color:inherit;padding:0 .1em}
+#map{width:100%;height:100%;display:block;padding:4px 12px;touch-action:manipulation}
+#map text{font-family:var(--serif);fill:var(--ink);pointer-events:none}
+.wire{fill:none;stroke:var(--ink);stroke-width:1.3}
+.frame{fill:none;stroke:var(--ink);stroke-width:1;stroke-dasharray:3 4}
+.node{cursor:pointer;outline:none}
+.node rect.box{fill:var(--sheet);stroke:var(--ink);stroke-width:1.4;transition:fill .25s}
+.node.helper rect.box{fill:#D8E8EE}
+.node.on rect.box{fill:var(--yellow)}
+.node:focus-visible rect.box{stroke-width:3}
+#token{transition:opacity .2s}
+#panel{background:var(--sheet);border-top:1.5px solid var(--ink);padding:14px 16px calc(14px + env(safe-area-inset-bottom));height:280px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.label{font-family:var(--mono);font-size:13px;color:var(--redtext);display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:24px}
+h2{font-weight:500;font-size:23px;line-height:1.12;text-wrap:balance}
+p{font-size:18px;line-height:1.36;text-wrap:pretty}
+button,a.btn{font-family:var(--mono);font-size:14px;color:var(--ink);background:none;border:1.5px solid var(--ink);border-radius:0;min-height:44px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+button.main{background:var(--ink);color:var(--sheet)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.x{border:0;min-height:44px;margin:-10px -14px -10px 0;text-decoration:underline;text-underline-offset:3px}
+.row{display:flex;gap:10px;margin-top:auto;padding-top:4px}
+.row>*{flex:1}
+.list{display:grid;gap:0}
+.list button{border:0;border-bottom:1px solid rgba(60,110,70,.4);justify-content:space-between;text-align:left;font-family:var(--serif);font-size:19px;line-height:1.2;padding:8px 0;gap:10px}
+.list button:last-child{border-bottom:0}
+.list small{font-family:var(--mono);font-size:13px;color:var(--soft);white-space:nowrap}
+.wishes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wishes button{font-family:var(--serif);font-size:17px;line-height:1.15;padding:7px 9px;text-align:left;justify-content:flex-start;min-height:52px}
+.key{display:grid;gap:3px;font-size:17px;line-height:1.25}
+.key i{display:inline-block;width:14px;height:14px;border:1.3px solid var(--ink);margin-right:9px;vertical-align:-2px}
+@media (max-width:359px){p{font-size:17px}.wishes button{font-size:16px}}
+@media (min-width:820px){
+ #app{grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);grid-template-rows:auto minmax(0,1fr);margin-left:clamp(20px,5vw,80px)}
+ header{grid-column:1/-1;padding:28px 32px 10px}h1{font-size:46px}
+ #map{padding:10px 32px 32px}
+ #panel{height:auto;align-self:start;margin:14px 32px 32px 0;border:1.5px solid var(--ink);padding:24px;min-height:340px}
+ p{font-size:20px}h2{font-size:30px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>I have a to-do list that <mark>does its own work.</mark></h1></header>
+<svg id="map" viewBox="0 0 360 344" role="group" aria-label="Map of the system. Tap a box to look inside."></svg>
+<section id="panel" aria-live="polite"></section>
+</div>
+<script>
+const RED='#C4473A',YEL='#F7D65A',GRN='#7DB391',INK='#1B2840',PAPER='#fff';
+const BOARD='https://pwa-seven-rosy.vercel.app',IDEAS='https://ideas-ttb.vercel.app',COOK='https://plantjammer.vercel.app';
+const N={
+ voice:{b:[4,4,108,38],t:'My voice',h:'I talk to my phone',p:'I press one button and say it. Half a thought is fine. It lands in Ideas.'},
+ chat:{b:[126,4,108,38],t:'Claude chat',h:'I say “put that on my list”',p:'I talk with Claude about all sorts of things. When something is worth keeping, Claude saves it: a new to-do, a change to an old one, or an idea.'},
+ hand:{b:[248,4,108,38],t:'My thumbs',h:'I type it in',p:'The old way. I open the app and write a card. It still works.'},
+ ideas:{b:[4,84,112,66],t:'Ideas',h:'Ideas are allowed to be loose',p:'Nothing here has to be done. Every morning an AI names the new ones, groups them, and suggests: drop it, add to it, or make it a to-do. I decide.',link:[IDEAS,'Show my real ideas']},
+ todos:{b:[150,84,206,66],t:'To-dos',h:'The colour says who does it',key:[[RED,'Only I can do it'],[YEL,'AI prepares, I finish'],[GRN,'AI does it']],p:'Each evening an AI does the homework on the cards.',link:[BOARD,'Show my real board']},
+ desk:{b:[126,186,148,36],t:'The front desk',h:'I tap “Do it now”',p:'An AI reads the card and picks the right helper, like a good receptionist. I don’t have to know who does what.',link:[BOARD,'Show it on my board']},
+ result:{b:[288,186,68,36],t:'Result',h:'The answer comes back on the card',p:'The helper writes what it did, right on the to-do. It can add new to-dos too. I read it, then say “done” or ask for more.',link:[BOARD,'Show a real answer']},
+ assist:{b:[12,250,108,36],k:1,t:'Assistant',h:'The assistant',p:'It knows my calendar and my mail. It finds a free day and writes the message. Then it waits. Nothing is sent before I say yes.'},
+ research:{b:[126,250,108,36],k:1,t:'Researcher',h:'The researcher',p:'It reads for twenty minutes so I don’t have to. I get a short answer first, and the long one with sources behind it.'},
+ build:{b:[240,250,108,36],k:1,t:'Builder',h:'The builder',p:'It writes the code, tests it and puts it online. I say what I want and what I don’t like. It made this cooking app, for example.',link:[COOK,'Open the cooking app']},
+ house:{b:[12,294,108,36],k:1,t:'House helper',h:'The house helper',p:'It only thinks about our house project. It knows the plans and the mails, so I never have to explain from the start.'},
+ news:{b:[126,294,108,36],k:1,t:'News editor',h:'The news editor',p:'It makes my own news briefing, about the things I follow. When I say “more of this”, it changes the way it works.'},
+ cook:{b:[240,294,108,36],k:1,t:'App keeper',h:'The app keeper',p:'It looks after one app, for cooking with plants. I ask for a change inside the app, and it makes the change.',link:[COOK,'Open the cooking app']}
+};
+// Every story step: where the token goes, its look, a clock and one or two sentences. The three stories are true.
+const STORIES=[
+ {t:'An app before bedtime',s:'30 Dec',steps:[
+  ['hand',null,'17:39','I want my old cooking app back, but really fast.'],
+  ['todos',GRN,'17:39','It becomes a card on my board. I wrote what I wanted, in normal words.'],
+  ['todos',GRN,'18:34','The evening round finds the card and makes a first version. I haven’t asked anyone yet.'],
+  ['desk',GRN,'19:27','I like it, so I tap “Do it now”. The front desk reads the card and calls the builder.'],
+  ['build',GRN,'19:27','It builds. I try it on my phone and say what to change. We go back and forth.'],
+  ['result',GRN,'21:00','The app is online. Three hours and 21 minutes after I wrote the card.'],
+  ['todos',GRN,'Try it','Pick tomato, avocado or potato and see what goes with it.',[COOK,'Open the app']]]},
+ {t:'A thought that grew up',s:'31 Dec',steps:[
+  ['voice',null,'09:18','I tell my phone: what if everyone could have their own version of that cooking app?'],
+  ['ideas',PAPER,'09:18','It lands as an idea. Nobody has to do anything yet.'],
+  ['ideas',PAPER,'10:15','I talk it over with Claude. Claude adds what we worked out to the same idea.','','chat'],
+  ['todos',GRN,'11:51','Now I want it for real, so it becomes a to-do.'],
+  ['build',GRN,'11:59','I tap “Do it now”. A helper builds it, and checks that nobody else can get in.','','desk'],
+  ['result',GRN,'12:28','My own version is online, 37 minutes later. It has a pencil button: I ask for a change, and the app changes.'],
+  ['todos',GRN,'71 seconds','That’s how long the first test change took, from asking to online.',[BOARD,'Show the real card']]]},
+ {t:'The watch I wanted',s:'29 Dec',steps:[
+  ['hand',null,'16:59','“Buy the Pebble Round 2 watch.” I put it on the list.'],
+  ['todos',YEL,'16:59','The card is yellow. An AI can prepare it, but I do the buying.'],
+  ['todos',YEL,'18:32','I didn’t ask. The evening round looked up price, delivery and sizes.'],
+  ['result',YEL,'18:32','“199 dollars, ships in January at the earliest.” It also found a sister model that ships within 48 hours.'],
+  ['todos',YEL,'My turn','I have all I need on the card. Paying is still my job.',[BOARD,'Show my real board']]]}
+];
+const WISHES=[
+ {t:'Find a day for dinner with friends',steps:[['voice',null,'','“Find a day for dinner with friends.”'],['todos',YEL,'','Yellow. AI can prepare this one.'],['assist',YEL,'','The assistant finds the free evenings and writes the invitation.','','desk'],['result',YEL,'','The text is ready. It’s sent when I say yes, never before.']]},
+ {t:'Make an app for our game nights',steps:[['chat',null,'','“Make a small app that keeps score on our game nights.”'],['todos',GRN,'','Green. AI can do the whole thing.'],['build',GRN,'','The builder makes it, tests it and puts it online.','','desk'],['result',GRN,'','A link is waiting on the card. If you don’t like the colours, say so.']]},
+ {t:'What if cars were banned in cities?',steps:[['voice',null,'','“What if cars were banned in cities?”'],['ideas',PAPER,'','That’s a thought, so it stays with the ideas. Tomorrow morning it gets a name and a place on the map.'],['ideas',PAPER,'','It can wait there for years. Or one day it becomes a to-do.']]},
+ {t:'Which heat pump fits an old house?',steps:[['chat',null,'','“Which heat pump fits an old house?”'],['todos',GRN,'','Green. This is reading and comparing.'],['research',GRN,'','The researcher reads tests and prices, and checks its sources.','','desk'],['result',GRN,'','A short answer on the card, with the full report behind it.']]},
+ {t:'Buy a present for my mother',steps:[['hand',null,'','“Buy a present for my mother.”'],['todos',YEL,'','Yellow. AI can look, I choose.'],['research',YEL,'','A helper finds three good ones, with price and delivery.','','desk'],['result',YEL,'','Three presents on the card. I pick one and pay. She’ll never know.']]},
+ {t:'Go for a run on 1 January',steps:[['hand',null,'','“Go for a run on 1 January.”'],['todos',RED,'','Red. It stays right here. Nobody can do this one for me.']]}
+];
+
+const svg=document.getElementById('map'),panel=document.getElementById('panel');
+const mid=k=>{const[x,y,w,h]=N[k].b;return[x+w/2,y+h/2]};
+const DROP={ideas:58,todos:253};
+// The wires the token follows between two boxes.
+function route(a,b){
+ const[ax,ay]=mid(a),[bx,by]=mid(b),bottom=N[b].b[1];
+ if(ay<50&&DROP[b])return`M${ax} ${ay}V62H${DROP[b]}V${by}`;
+ if(a==='ideas'&&b==='todos')return`M${ax} ${ay}H${bx}`;
+ if(a==='todos'&&b==='desk')return`M200 ${ay}V${by}`;
+ if(a==='todos'&&b==='result')return`M322 ${ay}V${by}`;
+ if(a==='result'&&b==='todos')return`M322 ${ay}V${by}`;
+ const down=(x,y)=>y<290?`H${x}V${y}`:`H${x<120?123:237}V290H${x}V${y}`;
+ if(a==='desk'&&N[b].k)return`M200 ${ay}V245${down(bx,by)}`;
+ if(N[a].k&&b==='result')return ay<290?`M${ax} ${ay}V245H322V${by}`:`M${ax} ${ay}V290H237V245H322V${by}`;
+ return`M${ax} ${ay}L${bx} ${by}`;
+}
+function draw(){
+ const arrow=(x,y,d)=>`<path d="${d==='r'?`M${x-6} ${y-4}L${x} ${y}L${x-6} ${y+4}`:d==='u'?`M${x-4} ${y+6}L${x} ${y}L${x+4} ${y+6}`:`M${x-4} ${y-6}L${x} ${y}L${x+4} ${y-6}`}" class="wire"/>`;
+ let s=`<path class="wire" d="M58 42V62M180 42V62M302 42V62M58 62H302M58 62V83M253 62V83M116 117H149M200 150V185M322 186V151M200 222V240M322 240V223"/>`
+ +arrow(58,83)+arrow(253,83)+arrow(149,117,'r')+arrow(200,185)+arrow(200,240)+arrow(322,151,'u')+arrow(322,223,'u')
+ +`<rect class="frame" x="4" y="241" width="352" height="99"/>`;
+ for(const k in N){const n=N[k],[x,y,w,h]=n.b,big=h>60;
+  s+=`<g class="node${n.k?' helper':''}" data-k="${k}" tabindex="0" role="button" aria-label="${n.t}"><rect class="box" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+  if(k==='todos')s+=`<text x="${x+12}" y="${y+41}" font-size="25" font-weight="500">To-dos</text>`+[RED,YEL,GRN].map((c,i)=>`<g transform="translate(${x+100+i*33} ${y+17})"><rect width="26" height="32" fill="#fff" stroke="${INK}" stroke-width="1.1"/><rect width="26" height="8" fill="${c}" stroke="${INK}" stroke-width="1.1"/><path d="M5 15H21M5 20H21M5 25H15" stroke="${INK}" stroke-width="1"/></g>`).join('');
+  else if(k==='ideas')s+=`<text x="${x+w/2}" y="${y+41}" text-anchor="middle" font-size="25" font-weight="500">Ideas</text>`;
+  else s+=`<text x="${x+w/2}" y="${y+h/2+5.5}" text-anchor="middle" font-size="17">${n.t}</text>`;
+  s+='</g>';}
+ svg.innerHTML=s+`<g id="token" opacity="0" pointer-events="none"><rect x="-10" y="-10" width="20" height="20" stroke="${INK}" stroke-width="2.4"/></g>`;
+}
+draw();
+const token=document.getElementById('token'),face=token.firstChild;
+let pos=null,raf=0;
+const put=(x,y)=>token.setAttribute('transform',`translate(${x} ${y})`);
+// The token rests on the top edge of a box, so the box's name stays readable.
+const rest=k=>{const[x,y,w]=N[k].b;return[x+w-3,y-1]};
+function light(k){svg.querySelectorAll('.node').forEach(g=>g.classList.toggle('on',g.dataset.k===k))}
+function go(k,colour,via){
+ cancelAnimationFrame(raf);
+ // A detour back to the same box (Claude adding to an idea) starts at the detour.
+ const again=via&&pos===k,stops=again||!via?[k]:[via,k];let from=again?via:pos;pos=k;
+ face.setAttribute('fill',colour||PAPER);token.setAttribute('opacity',1);
+ const done=()=>{put(...rest(k));light(k)};
+ if(!from&&stops.length===1||matchMedia('(prefers-reduced-motion: reduce)').matches||stops.length===1&&from===k)return done();
+ let d='';for(const s of stops){if(from&&from!==s)d+=route(from,s);from=s}
+ const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);
+ const L=path.getTotalLength(),ms=Math.min(1500,500+L*3.2),t0=performance.now();light(null);
+ (function f(t){const u=Math.min(1,Math.max(0,(t-t0)/ms)),e=u<.5?2*u*u:1-2*(1-u)**2,p=path.getPointAtLength(L*e);put(p.x,p.y);u<1?raf=requestAnimationFrame(f):done()})(t0);
+}
+function clear(){cancelAnimationFrame(raf);pos=null;token.setAttribute('opacity',0);light(null)}
+const linkHtml=l=>l?`<a class="btn" href="${l[0]}" target="_blank" rel="noopener">${l[1]}</a>`:'';
+let run=null,i=0;
+function home(){clear();run=null;
+ panel.innerHTML=`<div class="label"><span>Three true stories</span><span style="color:var(--soft)">or tap any box</span></div><div class="list">${STORIES.map((s,n)=>`<button data-story="${n}">${s.t}<small>${s.s}</small></button>`).join('')}</div><div class="row"><button class="main" data-do="wishes">Your turn: make a wish</button></div>`}
+function wishes(){clear();run=null;
+ panel.innerHTML=`<div class="label"><span>What would you hand over?</span><button class="x" data-do="home">Back</button></div><div class="wishes">${WISHES.map((w,n)=>`<button data-wish="${n}">${w.t}</button>`).join('')}</div>`}
+function open(k){run=null;clear();light(k);const n=N[k];
+ panel.innerHTML=`<div class="label"><span>${n.t}</span><button class="x" data-do="home">Close</button></div><h2>${n.h}</h2>${n.key?`<div class="key">${n.key.map(([c,t])=>`<div><i style="background:${c}"></i>${t}</div>`).join('')}</div>`:''}<p>${n.p}</p>${n.link?`<div class="row">${linkHtml(n.link)}</div>`:''}`;panel.scrollTop=0}
+function start(r,wish){clear();run={...r,wish};i=0;step()}
+function step(){const[k,c,time,text,link,via]=run.steps[i],last=i===run.steps.length-1;go(k,c,via);
+ panel.innerHTML=`<div class="label"><span>${time||N[k].t}</span><button class="x" data-do="${run.wish?'wishes':'home'}">Close</button></div><p style="font-size:21px;line-height:1.3">${text}</p><div class="row">${i?'<button data-do="prev">Back</button>':''}${last?(link?linkHtml(link):`<button class="main" data-do="${run.wish?'wishes':'home'}">${run.wish?'Another wish':'More stories'}</button>`):'<button class="main" data-do="next">Next</button>'}</div>`}
+function move(d){if(!run)return;const n=i+d;if(n<0||n>=run.steps.length)return;i=n;if(d<0)pos=null;step()}
+panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const{story,wish}=b.dataset,a=b.dataset.do;
+ if(story)start(STORIES[story]);else if(wish)start(WISHES[wish],true);else({home,wishes,next:()=>move(1),prev:()=>move(-1)})[a]?.()});
+svg.addEventListener('click',e=>{const g=e.target.closest('.node');if(g)open(g.dataset.k)});
+svg.addEventListener('keydown',e=>{const g=e.target.closest('.node');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open(g.dataset.k)}});
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1);if(e.key==='Escape')home()});
+home();
+</script>
+</body>
+</html>
